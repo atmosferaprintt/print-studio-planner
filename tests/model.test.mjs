@@ -36,4 +36,5 @@ test('import rejects orphaned equipment and invalid amounts; CSV escapes formula
  s.placements[2].parentId='missing';assert.throws(()=>validateProject(s));
  s.placements[2].parentId='p-table';s.items[0].price=-10;assert.throws(()=>validateProject(s));
  s.items[0].price=null;s.items[0].name='=1+1';assert.ok(budgetCSV(s).includes("\"'=1+1\""));
+ s.suppliers=[{id:'" invalid',name:'Test',category:'',phone:'',url:'',notes:''}];assert.throws(()=>validateProject(s));
 });

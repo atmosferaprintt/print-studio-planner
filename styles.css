@@ -701,3 +701,5 @@ input.share-link { display: block; min-width: 0; font-size: .875rem; }
   .text-button, .sidebar-project, .sidebar-help { display: none !important; }
   .stat-value, .stat-label, .stat-note { display: block; }
 }
+.skip-link{position:absolute;top:-80px;left:12px;z-index:1000;padding:12px 18px;background:#fff;color:#126f64;border-radius:8px;}
+.skip-link:focus{top:12px;}

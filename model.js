@@ -121,6 +121,7 @@ export function validateProject(input){
  for(const p of s.placements)if(p.parentId){const par=s.placements.find(x=>x.id===p.parentId);if(!par||par.parentId||getItem(s,par)?.kind!=='table')throw Error('Не найден стол оборудования.');}
  for(const f of s.fixtures)for(const k of['x','y','width','depth','rotation'])if(!Number.isFinite(f[k])||Math.abs(f[k])>20000)throw Error('Некорректное препятствие.');
  s.suppliers=Array.isArray(s.suppliers)?s.suppliers:[];if(s.suppliers.length>300)throw Error('Слишком много контактов.');
+ const supplierIds=new Set();for(const supplier of s.suppliers){if(!supplier||typeof supplier.id!=='string'||!/^[\w-]{1,80}$/.test(supplier.id)||supplierIds.has(supplier.id))throw Error('Некорректный идентификатор контакта.');supplierIds.add(supplier.id);for(const key of ['name','category','phone','url','notes'])if(typeof supplier[key]!=='string'||supplier[key].length>4000)throw Error('Некорректный контакт.');}
  s.dismissedRecommendations=Array.isArray(s.dismissedRecommendations)?s.dismissedRecommendations:[];return s;
 }
 
