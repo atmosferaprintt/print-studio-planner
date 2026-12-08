@@ -712,3 +712,16 @@ input.share-link { display: block; min-width: 0; font-size: .875rem; }
 .equipment-art .equipment-photo-frame.xerox{width:250px;height:250px;}
 .equipment-art .equipment-photo-frame.xerox img{width:100%;height:auto;max-height:none;padding:0;transform:translateY(-25%);}
 @media(max-width:600px){.equipment-art{height:250px;}.equipment-art .equipment-photo-frame.xerox{width:230px;height:230px;}}
+.zone-label{fill:#786775;font:500 24px Arial,sans-serif;pointer-events:none;}
+.opening-label{fill:#61717a;font:22px Arial,sans-serif;}
+.plan-canvas{height:740px;min-height:740px;}
+.plan-notice strong{white-space:normal;}
+.expense-panel{margin-top:28px;}
+.expense-heading{gap:20px;align-items:flex-start;flex-wrap:wrap;}
+.expense-heading .help-copy{margin:8px 0 0;max-width:620px;}
+.expense-empty{padding:30px 24px;color:var(--muted);}
+.expense-empty p{margin:0 0 8px;color:var(--ink);font-weight:600;}
+.expense-note{margin:6px 0 0;font-size:.875rem;white-space:pre-wrap;max-width:430px;}
+.expense-date,.expense-table .amount{white-space:nowrap;}
+.paid-meta{color:#23766a;font-weight:400;}
+@media(max-width:760px){.plan-canvas{height:620px;min-height:620px;}.expense-heading{padding:18px;}.expense-heading .row{flex-wrap:wrap;}.expense-table{min-width:760px;}}

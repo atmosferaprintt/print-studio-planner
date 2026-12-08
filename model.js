@@ -1,9 +1,10 @@
+import {createRoom78,createFixtures78} from './room78.js?v=20261208';
 export const API_URL = 'https://print-studio-shared-20261130.rabimachakalaka.chatgpt.site/api/project';
 export const CATEGORIES = ['Оборудование','Мебель','Расходники','Ремонт и электрика','Доставка и сервис','Прочее'];
 export const STATUSES = ['Подобрать','Запланировано','Выбрано','Заказано','Куплено','Есть'];
 export const clone = x => structuredClone(x);
 export const uid = () => crypto.randomUUID();
-export const number = (x, fallback = 0) => { const n = Number(String(x).replace(',', '.')); return Number.isFinite(n) ? n : fallback; };
+export const number = (x, fallback = 0) => { const n = Number(String(x).replace(/[\s\u00a0\u202f]/g,'').replace(',', '.')); return Number.isFinite(n) ? n : fallback; };
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const round = n => Math.round(n * 10) / 10;
 export const rub = n => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(n) + ' ₽';
@@ -58,22 +59,30 @@ export function defaultProject() {
  makeItem('table',{id:'ribbon-table',name:'Стол для принтера лент',status:'Подобрать'}),makeItem('rack',{id:'paper-rack'}),
  makeItem('vinyl',{id:'vinyl-plotter'}),makeItem('paper',{id:'paper-plotter'}),makeItem('laminator',{id:'laminator'}),
  makeItem('binder',{id:'binder'}),makeItem('cutter',{id:'cutters',quantity:2})];
- return {version:1,id:'print-studio',title:'Моя типография',room:{width:585,length:632,backClear:552,sideClear:467,cornerDepth:33,cornerLength:78,pipesDepth:45,pipesLength:87,sideWall:421,sideDoor:94,nicheDepth:38,mainDoor:127,pier:147,height:null,notes:'Прямоугольная основа с выступами и нишей двери. Общая ширина 585 = 552 + 33 см; длина 632 = 78 + 467 + 87 см — расчётная гипотеза по фото и видео, требует контрольного замера. Простенок: на фото 147 и 153 см. Направления открывания дверей не подтверждены.'},
- items,placements:[{id:'p-xerox',itemId:'xerox',x:65,y:65,rotation:0,parentId:null,locked:false},
- {id:'p-table',itemId:'ribbon-table',x:390,y:220,rotation:0,parentId:null,locked:false},
+ return {version:1,id:'print-studio',title:'Моя типография',room:createRoom78(),items,
+ placements:[{id:'p-xerox',itemId:'xerox',x:640,y:650,rotation:0,parentId:null,locked:false},
+ {id:'p-table',itemId:'ribbon-table',x:820,y:820,rotation:0,parentId:null,locked:false},
  {id:'p-citizen',itemId:'citizen',x:12,y:12,rotation:0,parentId:'p-table',locked:false}],
- fixtures:[{id:'column',name:'Выступ',x:552,y:0,width:33,depth:78,rotation:0,kind:'column',locked:true,estimated:false},
- {id:'pipes',name:'Стояки',x:540,y:545,width:45,depth:87,rotation:0,kind:'pipes',locked:true,estimated:false},
- {id:'radiator-back',name:'Радиатор',x:190,y:0,width:120,depth:12,rotation:0,kind:'radiator',locked:true,estimated:true},
- {id:'radiator-side',name:'Радиатор',x:573,y:385,width:12,depth:100,rotation:0,kind:'radiator',locked:true,estimated:true}],
- suppliers:[],notes:'',dismissedRecommendations:[]};
+ fixtures:createFixtures78(),suppliers:[],expenses:[],notes:'',dismissedRecommendations:[]};
 }
 
 export function totals(state) {
  const result={oneOff:0,monthly:0,remaining:0,unknown:0,count:0};
  for(const i of state.items){result.count+=i.quantity;if(i.price===null){result.unknown++;continue;} const sum=i.price*i.quantity;
- if(i.recurring)result.monthly+=sum;else result.oneOff+=sum;if(!i.recurring&&!['Куплено','Есть'].includes(i.status))result.remaining+=sum;}
+ if(i.recurring)result.monthly+=sum;else result.oneOff+=sum;if(!i.recurring&&!['Куплено','Есть'].includes(i.status))result.remaining+=Math.max(0,sum-paidForItem(state,i.id));}
  return result;
+}
+export function paidForItem(state,id){return (state.expenses||[]).filter(e=>e.itemId===id).reduce((sum,e)=>sum+e.amount,0);}
+export function expenseTotal(state){return (state.expenses||[]).reduce((sum,e)=>sum+e.amount,0);}
+
+export function pointInRoom(room,p){
+ const polygon=room.outline;if(!polygon)return p.x>=0&&p.y>=0&&p.x<=room.width&&p.y<=room.length;
+ let inside=false;
+ for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
+  const a=polygon[j],b=polygon[i],cross=(p.x-a.x)*(b.y-a.y)-(p.y-a.y)*(b.x-a.x);
+  if(Math.abs(cross)<.01&&p.x>=Math.min(a.x,b.x)-.01&&p.x<=Math.max(a.x,b.x)+.01&&p.y>=Math.min(a.y,b.y)-.01&&p.y<=Math.max(a.y,b.y)+.01)return true;
+  if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+ }return inside;
 }
 export const getItem = (s,p) => s.items.find(i=>i.id===p.itemId);
 export function rotatePoint(x,y,angle){ const a=angle*Math.PI/180;return{x:x*Math.cos(a)-y*Math.sin(a),y:x*Math.sin(a)+y*Math.cos(a)}; }
@@ -94,10 +103,11 @@ export function diagnostics(s){
   if(p.parentId){const par=s.placements.find(x=>x.id===p.parentId),pi=par&&getItem(s,par); if(!pi||pi.kind!=='table')warnings.push({id:p.id,text:`${i.name}: стол не найден.`});
    else if(corners({x:p.x,y:p.y,width:i.width,depth:i.depth,rotation:p.rotation}).some(c=>c.x < -0.01||c.y < -0.01||c.x > pi.width+0.01||c.y > pi.depth+0.01))warnings.push({id:p.id,text:`${i.name}: выходит за столешницу.`});
   }else{
-   if(corners(r).some(c=>c.x<0||c.y<0||c.x>s.room.width||c.y>s.room.length))warnings.push({id:p.id,text:`${i.name}: выходит за границу комнаты.`});
+   const cc=corners(r),samples=[...cc,...cc.map((c,n)=>({x:(c.x+cc[(n+1)%4].x)/2,y:(c.y+cc[(n+1)%4].y)/2}))];
+   if(samples.some(c=>!pointInRoom(s.room,c)))warnings.push({id:p.id,text:`${i.name}: выходит за границу комнаты.`});
    for(const f of s.fixtures)if(intersects(r,f))warnings.push({id:p.id,text:`${i.name}: пересечение с «${f.name}».`});
-   const doorX=s.room.width-s.room.pipesDepth-s.room.pier-s.room.mainDoor;
-   if(intersects(r,{x:doorX,y:s.room.length-80,width:s.room.mainDoor,depth:80,rotation:0}))warnings.push({id:p.id,text:`${i.name}: рядом с главным входом — проверь проход.`});
+   if(s.room.outline){const door=s.room.openings?.find(o=>o.kind==='entrance');if(door&&intersects(r,{x:door.x1,y:door.y1,width:80,depth:door.y2-door.y1,rotation:0}))warnings.push({id:p.id,text:`${i.name}: рядом с главным входом — проверь проход.`});}
+   else{const doorX=s.room.width-s.room.pipesDepth-s.room.pier-s.room.mainDoor;if(intersects(r,{x:doorX,y:s.room.length-80,width:s.room.mainDoor,depth:80,rotation:0}))warnings.push({id:p.id,text:`${i.name}: рядом с главным входом — проверь проход.`});}
   }
  }
  for(let a=0;a<placed.length;a++)for(let b=a+1;b<placed.length;b++){
@@ -112,7 +122,10 @@ export function validateProject(input){
  if(!input||input.version!==1||typeof input.title!=='string'||input.title.length>160)throw Error('Неподдерживаемый файл проекта.');
  const s=clone(input);if(!s.room||!Array.isArray(s.items)||!Array.isArray(s.placements)||!Array.isArray(s.fixtures))throw Error('Неполный файл проекта.');
  if(s.items.length>300||s.placements.length>500||s.fixtures.length>100)throw Error('Слишком большой проект.');
- for(const [key,val]of Object.entries(s.room))if(key!=='notes'&&key!=='height'&&(!Number.isFinite(val)||val<1||val>10000))throw Error('Некорректные размеры помещения.');
+ for(const [key,val]of Object.entries(s.room))if(!['notes','height','shape','outline','openings','zones'].includes(key)&&(!Number.isFinite(val)||val<1||val>10000))throw Error('Некорректные размеры помещения.');
+ if(s.room.outline){if(!Array.isArray(s.room.outline)||s.room.outline.length<3||s.room.outline.length>100||s.room.outline.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)||Math.abs(p.x)>10000||Math.abs(p.y)>10000))throw Error('Некорректный контур помещения.');}
+ if(s.room.zones){if(!Array.isArray(s.room.zones)||s.room.zones.length>30||s.room.zones.some(z=>typeof z.name!=='string'||z.name.length>150||!/^#[0-9a-f]{6}$/i.test(z.color)||['x','y','width','depth','labelX','labelY'].some(k=>!Number.isFinite(z[k])||Math.abs(z[k])>10000)))throw Error('Некорректные зоны помещения.');}
+ if(s.room.openings){if(!Array.isArray(s.room.openings)||s.room.openings.length>30||s.room.openings.some(o=>!['entrance','window'].includes(o.kind)||['x1','y1','x2','y2'].some(k=>!Number.isFinite(o[k])||Math.abs(o[k])>10000)))throw Error('Некорректные проёмы.');}
  const ids=new Set();for(const i of s.items){if(!i.id||!/^[\w-]{1,80}$/.test(i.id)||ids.has(i.id))throw Error('Повторяющиеся позиции.');ids.add(i.id);
  if(typeof i.name!=='string'||i.name.length>250||!Number.isInteger(i.quantity)||i.quantity<1||i.quantity>10000)throw Error('Некорректная позиция.');
  if(i.price!==null&&(!Number.isFinite(i.price)||i.price<0||i.price>1e10))throw Error('Некорректная цена.');
@@ -122,8 +135,12 @@ export function validateProject(input){
  for(const f of s.fixtures)for(const k of['x','y','width','depth','rotation'])if(!Number.isFinite(f[k])||Math.abs(f[k])>20000)throw Error('Некорректное препятствие.');
  s.suppliers=Array.isArray(s.suppliers)?s.suppliers:[];if(s.suppliers.length>300)throw Error('Слишком много контактов.');
  const supplierIds=new Set();for(const supplier of s.suppliers){if(!supplier||typeof supplier.id!=='string'||!/^[\w-]{1,80}$/.test(supplier.id)||supplierIds.has(supplier.id))throw Error('Некорректный идентификатор контакта.');supplierIds.add(supplier.id);for(const key of ['name','category','phone','url','notes'])if(typeof supplier[key]!=='string'||supplier[key].length>4000)throw Error('Некорректный контакт.');}
+ s.expenses=Array.isArray(s.expenses)?s.expenses:[];if(s.expenses.length>3000)throw Error('Слишком много расходов.');
+ const expenseIds=new Set();for(const e of s.expenses){if(!e||typeof e.id!=='string'||!/^[\w-]{1,80}$/.test(e.id)||expenseIds.has(e.id)||typeof e.name!=='string'||!e.name.trim()||e.name.length>250||!Number.isFinite(e.amount)||e.amount<=0||e.amount>1e10||typeof e.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(e.date)||!Number.isFinite(Date.parse(e.date+'T00:00:00Z'))||typeof e.category!=='string'||e.category.length>100||typeof e.note!=='string'||e.note.length>4000||typeof e.itemId!=='string')throw Error('Некорректный расход.');expenseIds.add(e.id);}
  s.dismissedRecommendations=Array.isArray(s.dismissedRecommendations)?s.dismissedRecommendations:[];return s;
 }
+
+export function expenseCSV(s){const cell=v=>'"'+String(v??'').replace(/^[\s]*[=+@-]/,"'\u0024&").replaceAll('"','""')+'"';const rows=[['Дата','Расход','Категория','Сумма, ₽','Позиция сметы','Примечание']];for(const e of s.expenses||[])rows.push([e.date,e.name,e.category,e.amount,s.items.find(i=>i.id===e.itemId)?.name||'',e.note]);return '\uFEFF'+rows.map(r=>r.map(cell).join(';')).join('\r\n');}
 
 export function mergeProjects(base,local,remote,preferLocal=false){
  const conflicts=[];const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);

@@ -1,36 +1,28 @@
-import {getItem,worldPlacement,corners,rotatePoint,diagnostics,clone,round,clamp,escapeHTML as esc,cm} from './model.js';
-import {equipmentDrawing} from './icons.js';
+import {getItem,worldPlacement,corners,rotatePoint,diagnostics,clone,round,clamp,escapeHTML as esc,cm} from './model.js?v=20261208';
+import {equipmentDrawing} from './icons.js?v=20261208';
 function dimension(x1,y1,x2,y2,label,estimated=false){return `<g class="dimension ${estimated?'estimated':''}"><path d="M${x1} ${y1}L${x2} ${y2}"/><path d="M${x1-4} ${y1-4}l8 8M${x2-4} ${y2-4}l8 8"/><text class="dimension-label" x="${(x1+x2)/2}" y="${(y1+y2)/2-9}" text-anchor="middle"${x1===x2?` transform="rotate(-90 ${(x1+x2)/2} ${(y1+y2)/2-9})"`:''}>${esc(label)}</text></g>`;}
 export function planSVG(state,selected,options={}){
- const r=state.room, w=r.width,h=r.length;const zoom=options.zoom||1;const vw=(w+180)/zoom,vh=(h+160)/zoom;
- const vx=(w-vw)/2+(options.panX||0),vy=(h-vh)/2+(options.panY||0);
- const doorX=w-r.pipesDepth-r.pier-r.mainDoor, bad=new Set(diagnostics(state).map(x=>x.id));
- const grid=options.grid!==false?`<rect width="${w}" height="${h}" fill="url(#grid)"/>`:'';
- const fixtures=state.fixtures.map(f=>`<g class="fixture ${selected===f.id?'selected':''}" data-fixture="${esc(f.id)}" transform="translate(${f.x+f.width/2} ${f.y+f.depth/2}) rotate(${f.rotation||0}) translate(${-f.width/2} ${-f.depth/2})"><title>${esc(f.name)} · ${cm(f.width)} × ${cm(f.depth)} см${f.estimated?' · примерно':''}</title><rect class="outline" width="${f.width}" height="${f.depth}" rx="2" fill="${f.kind==='radiator'?'#e0d3b5':'#d4d7d8'}" stroke="#aeb5b8"/>${f.kind==='radiator'?Array.from({length:Math.floor(Math.max(f.width,f.depth)/8)},(_,i)=>f.width>f.depth?`<path d="M${i*8+4} 2v${f.depth-4}" stroke="#baa77f"/>`:`<path d="M2 ${i*8+4}h${f.width-4}" stroke="#baa77f"/>`).join(''):f.kind==='pipes'?`<circle cx="${f.width*.35}" cy="${f.depth*.3}" r="9" fill="#f6f7f7" stroke="#adb4b7"/><circle cx="${f.width*.65}" cy="${f.depth*.65}" r="8" fill="#f6f7f7" stroke="#adb4b7"/>`:''}</g>`).join('');
- const placements=[...state.placements].sort((a,b)=>Number(!!a.parentId)-Number(!!b.parentId)).map(p=>{
- const item=getItem(state,p),g=worldPlacement(state,p);if(!item||!g)return '';
- const max=Math.max(item.width,item.depth),selectedClass=selected===p.id?'selected':'';
- return `<g class="plan-object ${selectedClass} ${p.locked?'locked':''} ${bad.has(p.id)?'collision':''}" data-placement="${esc(p.id)}" tabindex="0" role="button" aria-label="${esc(item.name)}: ${cm(g.x)}, ${cm(g.y)} см" transform="translate(${g.x+item.width/2} ${g.y+item.depth/2}) rotate(${g.rotation}) translate(${-item.width/2} ${-item.depth/2})"><title>${esc(item.name)} · ${cm(item.width)} × ${cm(item.depth)} см${p.parentId?' · на столе':''}</title><rect class="outline" x="-3" y="-3" width="${item.width+6}" height="${item.depth+6}" rx="5" fill="transparent" stroke="transparent" stroke-width="2"/>${equipmentDrawing(item.kind,item.width,item.depth)}${!p.parentId?`<text class="object-label" text-anchor="middle" x="${item.width/2}" y="${item.depth+23}" transform="rotate(${-g.rotation} ${item.width/2} ${item.depth+23})">${esc(item.kind==='xerox'?'Xerox Color 550':item.name.length>24?item.name.slice(0,22)+'…':item.name)}</text>`:''}${selected===p.id?`<circle cx="0" cy="0" r="3" fill="#087f74"/><circle cx="${item.width}" cy="${item.depth}" r="3" fill="#087f74"/>`:''}</g>`;
+ const r=state.room,w=r.width,h=r.length,zoom=options.zoom||1;
+ const vw=(w+180)/zoom,vh=(h+170)/zoom,vx=(w-vw)/2+(options.panX||0),vy=(h-vh)/2+(options.panY||0);
+ const points=r.outline||[{x:0,y:0},{x:w,y:0},{x:w,y:h},{x:0,y:h}];
+ const contour=points.map(p=>`${p.x},${p.y}`).join(' '),bad=new Set(diagnostics(state).map(x=>x.id));
+ const zones=(r.zones||[]).map(z=>`<g><rect x="${z.x}" y="${z.y}" width="${z.width}" height="${z.depth}" fill="${z.color}"/><text x="${z.labelX}" y="${z.labelY}" text-anchor="middle" class="zone-label">${esc(z.name)}</text></g>`).join('');
+ const fixtures=state.fixtures.map(f=>{
+  let drawing;
+  if(f.kind==='door')drawing=`<path d="M0 0v${f.width}A${f.width} ${f.width} 0 0 0 ${f.width} 0" fill="none" stroke="#9b8590" stroke-width="2" stroke-dasharray="6 4"/><path d="M0 0v${f.width}" stroke="#745665" stroke-width="4"/>`;
+  else drawing=`<rect width="${f.width}" height="${f.depth}" rx="${f.kind==='partition'?0:2}" fill="${f.kind==='partition'?'#826477':f.kind==='radiator'?'#e7ded0':'#b8bdc2'}" stroke="${f.kind==='partition'?'#745665':'#9ba4ad'}"/>${f.kind==='radiator'?Array.from({length:Math.floor(Math.max(f.width,f.depth)/8)},(_,i)=>f.width>f.depth?`<path d="M${i*8+4} 2v${f.depth-4}" stroke="#baa77f"/>`:`<path d="M2 ${i*8+4}h${f.width-4}" stroke="#baa77f"/>`).join(''):f.kind==='pipes'?`<circle cx="${f.width*.35}" cy="${f.depth*.3}" r="5" fill="#fafafa" stroke="#8ea5b6"/><circle cx="${f.width*.65}" cy="${f.depth*.65}" r="4" fill="#fafafa" stroke="#8ea5b6"/>`:''}`;
+  return `<g class="fixture ${selected===f.id?'selected':''}" data-fixture="${esc(f.id)}" transform="translate(${f.x+f.width/2} ${f.y+f.depth/2}) rotate(${f.rotation||0}) translate(${-f.width/2} ${-f.depth/2})"><title>${esc(f.name)}</title><rect class="outline" x="-3" y="-3" width="${f.width+6}" height="${f.depth+6}" fill="transparent" stroke="transparent"/>${drawing}</g>`;
  }).join('');
- return `<svg class="floorplan" viewBox="${vx} ${vy} ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg" aria-label="План помещения. Объекты можно перетаскивать; стрелки клавиатуры перемещают выбранный объект." role="img"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#dce3e2" stroke-width=".45"/></pattern><filter id="floor-shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="9" flood-color="#203b38" flood-opacity=".07"/></filter></defs>
- <rect x="-8" y="-8" width="${w+16}" height="${h+16}" rx="2" fill="#fff" filter="url(#floor-shadow)"/>
- <rect width="${w}" height="${h}" fill="#fff"/>${grid}
- <text x="${w/2}" y="${h*.53}" text-anchor="middle" class="room-label">ТИПОГРАФИЯ</text>
- <text x="${w/2}" y="${h*.53+25}" text-anchor="middle" class="small-label">предварительная расстановка</text>
- <path class="wall" d="M0 0H${w}V${h}H0V0"/>
- <path d="M${doorX} ${h}h${r.mainDoor}" stroke="#fff" stroke-width="12"/>
- <path class="door-arc" d="M${doorX} ${h}v-${r.mainDoor}A${r.mainDoor} ${r.mainDoor} 0 0 1 ${doorX+r.mainDoor} ${h}"/>
- <path d="M0 ${r.sideWall}v${r.sideDoor}" stroke="#fff" stroke-width="12"/>
- <path class="wall-dashed" d="M0 ${r.sideWall}h-${r.nicheDepth}v${r.sideDoor}h${r.nicheDepth}"/>
- <path class="door-arc" d="M-${r.nicheDepth} ${r.sideWall}h${r.sideDoor}A${r.sideDoor} ${r.sideDoor} 0 0 1 -${r.nicheDepth} ${r.sideWall+r.sideDoor}"/>
- ${fixtures}${placements}
- ${dimension(0,-34,w,-34,cm(w/100)+' м · расчёт',true)}
- ${dimension(w+40,0,w+40,h,cm(h/100)+' м · расчёт',true)}
- ${dimension(0,-64,r.backClear,-64,cm(r.backClear/100)+' м')}
- ${dimension(w+72,r.cornerLength,w+72,r.cornerLength+r.sideClear,cm(r.sideClear/100)+' м')}
- <text x="${doorX+r.mainDoor/2}" y="${h+36}" class="dimension-label" text-anchor="middle">Вход · ${cm(r.mainDoor)} см</text>
- <text x="-${r.nicheDepth+20}" y="${r.sideWall+r.sideDoor/2}" class="dimension-label" text-anchor="middle" transform="rotate(-90 -${r.nicheDepth+20} ${r.sideWall+r.sideDoor/2})">Дверь · ${cm(r.sideDoor)} см</text>
- </svg>`;
+ const placements=[...state.placements].sort((a,b)=>Number(!!a.parentId)-Number(!!b.parentId)).map(p=>{
+  const item=getItem(state,p),g=worldPlacement(state,p);if(!item||!g)return '';
+  const cc=corners(g),labelX=g.x+item.width/2,labelY=item.labelInside?g.y+item.depth/2:Math.max(...cc.map(c=>c.y))+24;
+  const angle=item.labelInside?((g.rotation+(item.depth>item.width?90:0))%180||0):0;
+  let label=!p.parentId&&!item.hideLabel&&item.kind!=='chair'?`<text class="object-label" text-anchor="middle" x="${labelX}" y="${labelY}"${item.labelInside?` dominant-baseline="central" transform="rotate(${angle===90?-90:angle} ${labelX} ${labelY})" style="paint-order:stroke;stroke:#fff;stroke-width:6;stroke-linejoin:round"`:""}>${esc(item.shortName|| (item.name.length>23?item.name.slice(0,21)+'…':item.name))}</text>`:'';
+  if(item.labelInside)label+=label.replace(' style="paint-order:stroke;stroke:#fff;stroke-width:6;stroke-linejoin:round"','');
+  return `<g class="plan-object ${selected===p.id?'selected':''} ${p.locked?'locked':''} ${bad.has(p.id)?'collision':''}" data-placement="${esc(p.id)}" tabindex="0" role="button" aria-label="${esc(item.name)}: ${cm(g.x)}, ${cm(g.y)} см"><title>${esc(item.name)} · ${cm(item.width)} × ${cm(item.depth)} см${p.parentId?' · на столе':''}</title><g transform="translate(${g.x+item.width/2} ${g.y+item.depth/2}) rotate(${g.rotation}) translate(${-item.width/2} ${-item.depth/2})"><rect class="outline" x="-3" y="-3" width="${item.width+6}" height="${item.depth+6}" rx="5" fill="transparent" stroke="transparent" stroke-width="2"/>${equipmentDrawing(item.kind,item.width,item.depth)}</g>${label}</g>`;
+ }).join('');
+ const openings=r.outline?(r.openings||[]).map(o=>o.kind==='window'?`<path d="M${o.x1} ${o.y1}L${o.x2} ${o.y2}" stroke="#fff" stroke-width="14"/><path d="M${o.x1} ${o.y1-4}H${o.x2}M${o.x1} ${o.y1+4}H${o.x2}" fill="none" stroke="#8facbd" stroke-width="3"/><text x="${(o.x1+o.x2)/2}" y="${o.y1+44}" text-anchor="middle" class="opening-label">Окно · радиатор</text>`:`<path d="M${o.x1} ${o.y1}L${o.x2} ${o.y2}" stroke="#fff" stroke-width="15"/><path d="M${o.x1} ${o.y1}l-47 30M${o.x2} ${o.y2}l-47 -30" fill="none" stroke="#61717a" stroke-width="3"/><text x="${o.x1-28}" y="${(o.y1+o.y2)/2+7}" text-anchor="end" class="opening-label">Вход</text>`).join(''):(()=>{const doorX=w-r.pipesDepth-r.pier-r.mainDoor;return `<path d="M${doorX} ${h}h${r.mainDoor}M0 ${r.sideWall}v${r.sideDoor}" stroke="#fff" stroke-width="12"/><text x="${doorX+r.mainDoor/2}" y="${h+36}" text-anchor="middle" class="opening-label">Вход</text>`;})();
+ return `<svg class="floorplan" viewBox="${vx} ${vy} ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg" aria-label="Г-образный план помещения. Мебель и оборудование можно перемещать." role="img"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#cfd8da" stroke-width=".45"/></pattern><clipPath id="room-clip"><polygon points="${contour}"/></clipPath></defs><polygon points="${contour}" fill="#fff"/><g clip-path="url(#room-clip)">${zones}${options.grid!==false?`<rect width="${w}" height="${h}" fill="url(#grid)"/>`:''}</g><polygon class="wall" points="${contour}"/>${openings}${fixtures}${placements}</svg>`;
 }
 
 export class PlanController{
