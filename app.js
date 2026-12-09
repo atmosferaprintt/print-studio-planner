@@ -2,7 +2,6 @@ import {
   CATALOG,
   CATEGORIES,
   STATUSES,
-  RECOMMENDATIONS,
   clone,
   uid,
   number,
@@ -26,10 +25,10 @@ import {
   removePresetPartitions,
   removePresetPlacements,
   partitionFromLine,
-} from "./model.js?v=20261209-6";
-import { icon, previewArt } from "./icons.js?v=20261209-6";
-import { planSVG, PlanController } from "./plan.js?v=20261209-6";
-import { ProjectSync } from "./sync.js?v=20261209-6";
+} from "./model.js?v=20261209-7";
+import { icon, previewArt } from "./icons.js?v=20261209-7";
+import { planSVG, PlanController } from "./plan.js?v=20261209-7";
+import { ProjectSync } from "./sync.js?v=20261209-7";
 
 const sync = new ProjectSync();
 const ui = {
@@ -58,7 +57,6 @@ const tabs = [
   ["budget", "budget", "Смета"],
   ["equipment", "printer", "Оборудование"],
   ["suppliers", "contacts", "Поставщики"],
-  ["start", "spark", "Что ещё нужно"],
 ];
 const button = (label, action, style = "secondary", extra = "") =>
   `<button class="button ${style}" data-action="${action}" ${extra}>${label}</button>`;
@@ -186,8 +184,6 @@ function content() {
       return equipmentPage();
     case "suppliers":
       return suppliersPage();
-    case "start":
-      return startPage();
   }
 }
 function planPage() {
@@ -417,21 +413,6 @@ function suppliersPage() {
   );
 }
 
-function startPage() {
-  return (
-    pageBar(
-      `<span class="page-summary">${icon("spark", 16)} Сначала уточните функции двух плоттеров, формат переплёта и совместимость ламинатора с фольгой. Сканер не нужен: он есть в Xerox.</span>`,
-    ) +
-    `<div class="page-scroll"><div class="recommendation-grid">${RECOMMENDATIONS.map(
-      (x) => {
-        const added = S().items.some(
-          (i) => i.recommendationId === x.id || (x.preset && i.preset === x.preset),
-        );
-        return `<article class="panel recommendation-card"><span class="priority ${x.priority === "До открытия" ? "essential" : ""}">${x.priority}</span><h2 class="recommendation-title">${x.name}</h2><p class="recommendation-why">${x.why}</p><div class="recommendation-footer">${button(added ? icon("check", 16) + " В смете" : icon("plus", 16) + " В смету", "add-recommendation", added ? "small ghost" : "small secondary", `data-id="${x.id}" ${added ? "disabled" : ""}`)}</div></article>`;
-      },
-    ).join("")}</div></div>`
-  );
-}
 
 function showDialog(title, body, footer = "", form = "") {
   dialog.innerHTML = `${form ? `<form data-form="${form}">` : ""}<div class="dialog-header"><h2 id="dialog-title">${title}</h2>${ib("close", "close-dialog", "Закрыть", 'type="button"')}</div><div class="dialog-body">${body}<p class="form-error" id="form-error" role="alert"></p></div>${footer ? `<div class="dialog-footer">${footer}</div>` : ""}${form ? "</form>" : ""}`;
@@ -821,21 +802,6 @@ async function handleClick(e) {
           });
         });
       break;
-    case "add-recommendation": {
-      const rec = RECOMMENDATIONS.find((x) => x.id === id);
-      if (rec) {
-        commit((s) =>
-          s.items.push(
-            makeItem(rec.preset || { ...rec, notes: rec.why }, {
-              recommendationId: rec.id,
-              recurring: !!rec.recurring,
-            }),
-          ),
-        );
-        toast("Добавлено в смету");
-      }
-      break;
-    }
     case "close-dialog":
       dialog.close();
       break;
