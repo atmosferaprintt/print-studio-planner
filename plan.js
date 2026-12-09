@@ -13,9 +13,9 @@ import {
   resizeKeepingCorner,
   partitionEnds,
   partitionFromLine,
-} from "./model.js?v=20261209-4";
-import { equipmentDrawing } from "./icons.js?v=20261209-4";
-import { clearAround } from "./clearance.js?v=20261209-4";
+} from "./model.js?v=20261209-5";
+import { equipmentDrawing } from "./icons.js?v=20261209-5";
+import { clearAround } from "./clearance.js?v=20261209-5";
 
 function insidePoly(poly, x, y) {
   let inside = false;
@@ -150,6 +150,7 @@ export function planSVG(state, selected, options = {}) {
     margin = dims ? 270 : 180,
     k = 1 / (options.unitPx || 0.52),
     sizeFont = 10 * k,
+    nameFont = 11 * k,
     fits = (text, along, across, fs) => text.length * fs * 0.6 <= along * 0.92 && fs * 1.15 <= across;
   const vw = (w + margin) / zoom,
     vh = (h + margin - 10) / zoom,
@@ -166,7 +167,7 @@ export function planSVG(state, selected, options = {}) {
   const zones = (r.zones || [])
     .map(
       (z) =>
-        `<g><rect x="${z.x}" y="${z.y}" width="${z.width}" height="${z.depth}" fill="${z.color}"/><text x="${z.labelX}" y="${z.labelY}" text-anchor="middle" class="zone-label">${esc(z.name)}</text></g>`,
+        `<g><rect x="${z.x}" y="${z.y}" width="${z.width}" height="${z.depth}" fill="${z.color}"/><text x="${z.labelX}" y="${z.labelY}" text-anchor="middle" class="zone-label" style="font-size:${11 * k}px">${esc(z.name)}</text></g>`,
     )
     .join("");
   const fixtures = state.fixtures
@@ -188,26 +189,23 @@ export function planSVG(state, selected, options = {}) {
       if (!item || !g) return "";
       const cc = corners(g),
         labelX = g.x + item.width / 2,
-        labelY = item.labelInside ? g.y + item.depth / 2 : Math.max(...cc.map((c) => c.y)) + 24;
+        labelY = item.labelInside ? g.y + item.depth / 2 : Math.max(...cc.map((c) => c.y)) + 4 * k + nameFont;
       const angle = item.labelInside ? (g.rotation + (item.depth > item.width ? 90 : 0)) % 180 || 0 : 0;
       const shown = !p.parentId && !item.hideLabel && item.kind !== "chair",
         size = sizeText(item.width, item.depth),
         name = esc(item.shortName || (item.name.length > 23 ? item.name.slice(0, 21) + "…" : item.name));
       let label = shown
-        ? `<text class="object-label" text-anchor="middle" x="${labelX}" y="${labelY}"${item.labelInside ? ` dominant-baseline="central" transform="rotate(${angle === 90 ? -90 : angle} ${labelX} ${labelY})" style="paint-order:stroke;stroke:#fff;stroke-width:6;stroke-linejoin:round"` : ""}>${name}</text>`
+        ? `<text class="object-label" text-anchor="middle" x="${labelX}" y="${labelY}"${item.labelInside ? ` dominant-baseline="central" transform="rotate(${angle === 90 ? -90 : angle} ${labelX} ${labelY})" style="font-size:${nameFont}px;paint-order:stroke;stroke:#fff;stroke-width:6;stroke-linejoin:round"` : ` style="font-size:${nameFont}px"`}>${name}</text>`
         : "";
       if (item.labelInside)
-        label += label.replace(
-          ' style="paint-order:stroke;stroke:#fff;stroke-width:6;stroke-linejoin:round"',
-          "",
-        );
+        label += label.replace(";paint-order:stroke;stroke:#fff;stroke-width:6;stroke-linejoin:round", "");
       if (dims && !p.parentId) {
         const style = ` style="font-size:${sizeFont}px"`;
         if (shown && !item.labelInside)
           label += `<text class="size-label" text-anchor="middle" x="${labelX}" y="${labelY + 3 + sizeFont}"${style}>${size}</text>`;
         else if (shown) {
           // Длинная подпись внутри: размер второй строкой.
-          label += `<text class="size-label" text-anchor="middle" dominant-baseline="central" x="${labelX}" y="${labelY + 16}"${style} transform="rotate(${angle === 90 ? -90 : angle} ${labelX} ${labelY})">${size}</text>`;
+          label += `<text class="size-label" text-anchor="middle" dominant-baseline="central" x="${labelX}" y="${labelY + nameFont * 1.25}"${style} transform="rotate(${angle === 90 ? -90 : angle} ${labelX} ${labelY})">${size}</text>`;
         } else {
           const sx = g.x + item.width / 2,
             sy = g.y + item.depth / 2,

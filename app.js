@@ -26,10 +26,10 @@ import {
   removePresetPartitions,
   removePresetPlacements,
   partitionFromLine,
-} from "./model.js?v=20261209-4";
-import { icon, previewArt } from "./icons.js?v=20261209-4";
-import { planSVG, PlanController } from "./plan.js?v=20261209-4";
-import { ProjectSync } from "./sync.js?v=20261209-4";
+} from "./model.js?v=20261209-5";
+import { icon, previewArt } from "./icons.js?v=20261209-5";
+import { planSVG, PlanController } from "./plan.js?v=20261209-5";
+import { ProjectSync } from "./sync.js?v=20261209-5";
 
 const sync = new ProjectSync();
 const ui = {
@@ -147,7 +147,7 @@ function render() {
   const s = S(),
     t = totals(s),
     tab = tabs.find((x) => x[0] === ui.tab);
-  app.innerHTML = `<div class="app-shell"><aside class="sidebar"><a href="#" class="brand" data-action="home"><span class="brand-mark">${icon("plan", 28)}</span><span class="brand-name">типография<span>план запуска</span></span></a><div class="sidebar-project"><span class="eyebrow">РАБОЧИЙ ПРОЕКТ</span><button class="project-name" data-action="rename">${esc(s.title)} ${icon("edit", 14)}</button></div><nav class="sidebar-nav" aria-label="Разделы проекта">${tabs.map(([id, i, name]) => `<button class="nav-button ${ui.tab === id ? "active" : ""}" data-tab="${id}" ${ui.tab === id ? 'aria-current="page"' : ""}><span class="nav-icon">${icon(i)}</span>${name}${id === "budget" ? `<span class="nav-count">${s.items.length}</span>` : ""}</button>`).join("")}</nav><div class="sidebar-bottom"><div class="sidebar-summary"><span>Смета на запуск</span><strong>${rub(t.oneOff)}</strong><small>${t.unknown ? `${t.unknown} поз. без цены` : "Все цены заполнены"}</small><div class="mini-progress"><i style="width:${s.items.length ? Math.round(((s.items.length - t.unknown) / s.items.length) * 100) : 0}%"></i></div></div><p>Сначала план.<br>Потом большая история.</p><button class="sidebar-help" data-action="help">${icon("help", 17)} Как пользоваться</button></div></aside>
+  app.innerHTML = `<div class="app-shell ${ui.tab === "plan" ? "is-plan" : ""}"><aside class="sidebar"><a href="#" class="brand" data-action="home"><span class="brand-mark">${icon("plan", 28)}</span><span class="brand-name">типография<span>план запуска</span></span></a><div class="sidebar-project"><span class="eyebrow">РАБОЧИЙ ПРОЕКТ</span><button class="project-name" data-action="rename">${esc(s.title)} ${icon("edit", 14)}</button></div><nav class="sidebar-nav" aria-label="Разделы проекта">${tabs.map(([id, i, name]) => `<button class="nav-button ${ui.tab === id ? "active" : ""}" data-tab="${id}" ${ui.tab === id ? 'aria-current="page"' : ""}><span class="nav-icon">${icon(i)}</span>${name}${id === "budget" ? `<span class="nav-count">${s.items.length}</span>` : ""}</button>`).join("")}</nav><div class="sidebar-bottom"><div class="sidebar-summary"><span>Смета на запуск</span><strong>${rub(t.oneOff)}</strong><small>${t.unknown ? `${t.unknown} поз. без цены` : "Все цены заполнены"}</small><div class="mini-progress"><i style="width:${s.items.length ? Math.round(((s.items.length - t.unknown) / s.items.length) * 100) : 0}%"></i></div></div><p>Сначала план.<br>Потом большая история.</p><button class="sidebar-help" data-action="help">${icon("help", 17)} Как пользоваться</button></div></aside>
  <div class="main-shell"><header class="topbar"><div class="breadcrumb">Проект <span>/</span> <strong>${tab[2]}</strong></div><div class="topbar-actions"><button id="sync-label" class="sync-state" data-action="sync" title="Состояние сохранения"></button>${button(icon("share", 17) + "<span>Поделиться</span>", "share", "secondary")}<button class="avatar" data-action="editor" title="Имя участника">${esc((sync.editor === "Участник" ? "Я" : sync.editor).slice(0, 2).toUpperCase())}</button></div></header><main id="main">
  ${!sync.key ? `<div class="access-banner">${icon("cloud", 18)} <span>Локальный черновик. Для общей сметы откройте приглашение.</span>${button("Подключить проект", "connect", "small secondary")}</div>` : ""}
  ${sync.pendingConflict ? `<div class="conflict-banner">${icon("alert")} <span>Другой участник изменил те же данные. Ваши правки сохранены локально.</span>${button("Сверить", "conflict", "small secondary")}</div>` : ""}
@@ -199,18 +199,15 @@ function content() {
   }
 }
 function planPage() {
-  return (
-    heading(
-      "План помещения",
-      "Выберите предмет в списке, и он встанет на свободное место. Тяните предмет, чтобы двигать. Квадратики на краях выбранного предмета меняют его размер.",
-      button(icon("plus", 18) + " Новый предмет", "new-object", "primary"),
-      "ПЛАНИРОВКА",
-    ) +
-    `<div class="plan-notice">${icon("plan", 18)}<span><strong>Помещение №2 · 78,85 м².</strong> Контур по плану этажа. Перегородки и двери рисуйте сами кнопками над планом.</span></div>
- <div class="plan-layout"><section class="panel catalog-panel"><div class="panel-head"><h2 class="panel-title">Предметы</h2>${ib("plus", "new-object", "Новый предмет с размерами")}</div><div class="catalog-tabs"><button class="chip ${ui.catalog === "project" ? "active" : ""}" data-catalog="project">Список</button><button class="chip ${ui.catalog === "furniture" ? "active" : ""}" data-catalog="furniture">Типовая мебель</button></div><div class="catalog-list">${catalogHTML()}</div><div class="catalog-bottom">${button(icon("plus", 16) + " Новый предмет с размерами", "new-object", "small secondary")}</div></section>
- <section class="panel canvas-panel"><div class="canvas-toolbar"><div class="row">${ib("undo", "undo", "Отменить", 'id="undo-button" ' + (!ui.history.length ? "disabled" : ""))}${ib("redo", "redo", "Повторить", !ui.future.length ? "disabled" : "")}<span class="toolbar-divider"></span><label class="toggle"><input type="checkbox" id="grid-toggle" ${ui.grid ? "checked" : ""}> Сетка</label><label class="toggle"><input type="checkbox" id="snap-toggle" ${ui.snap ? "checked" : ""}> Шаг 5 см</label><label class="toggle"><input type="checkbox" id="dims-toggle" ${ui.dims ? "checked" : ""}> Размеры</label></div><div class="row">${ib("minus", "zoom-out", "Уменьшить")}<span id="zoom-value">${Math.round(ui.zoom * 100)}%</span>${ib("plus", "zoom-in", "Увеличить")}${ib("fit", "fit", "Показать весь план")}</div></div><div class="canvas-tools"><button class="tool-button ${ui.tool === "partition" ? "active" : ""}" data-action="tool-partition" aria-pressed="${ui.tool === "partition"}">${icon("wall", 16)} Перегородка</button><button class="tool-button ${ui.tool === "door" ? "active" : ""}" data-action="tool-door" aria-pressed="${ui.tool === "door"}">${icon("door", 16)} Дверь</button><span class="tool-hint">${ui.tool === "partition" ? "Зажмите и тяните линию. Концы цепляются к стенам и другим перегородкам. Esc или кнопка ещё раз: готово." : ui.tool === "door" ? "Нажмите на план там, где нужна дверь." : "Перегородки и двери рисуете сами."}</span></div><div id="plan-canvas" class="plan-canvas ${ui.tool ? "drawing" : ""}"></div><div class="canvas-footer"><span><i class="legend-marker equipment"></i> Техника <i class="legend-marker furniture"></i> Мебель <i class="legend-marker fixture"></i> Помещение · размеры в см</span><button class="text-button" data-action="export-plan">${icon("download", 15)} Скачать план</button></div></section>
- <aside class="panel inspector" id="inspector">${inspectorHTML()}</aside></div><div id="plan-warnings">${warningHTML()}</div><p class="help-copy">Стрелки двигают выбранный предмет на 1 см, Shift + стрелки на 10 см. R поворачивает на 90°, Delete убирает с плана, Esc выключает рисование. Техника на столе двигается вместе со столом. Цифры у выбранного предмета показывают расстояние до стен и соседей.</p>`
-  );
+  const hint =
+    ui.tool === "partition"
+      ? "Зажмите и тяните линию: концы цепляются к стенам и перегородкам. Esc: готово."
+      : ui.tool === "door"
+        ? "Нажмите на план там, где нужна дверь."
+        : "Помещение №2 · 78,85 м² · размеры в см";
+  return `<div class="plan-layout"><section class="panel catalog-panel"><div class="panel-head"><h2 class="panel-title">Предметы</h2>${button(icon("plus", 15) + " Новый", "new-object", "small primary")}</div><div class="catalog-tabs"><button class="chip ${ui.catalog === "project" ? "active" : ""}" data-catalog="project">Список</button><button class="chip ${ui.catalog === "furniture" ? "active" : ""}" data-catalog="furniture">Типовая мебель</button></div><div class="catalog-list">${catalogHTML()}</div></section>
+ <section class="panel canvas-panel"><div class="canvas-toolbar"><div class="row">${ib("undo", "undo", "Отменить", 'id="undo-button" ' + (!ui.history.length ? "disabled" : ""))}${ib("redo", "redo", "Повторить", !ui.future.length ? "disabled" : "")}<span class="toolbar-divider"></span><button class="tool-button ${ui.tool === "partition" ? "active" : ""}" data-action="tool-partition" aria-pressed="${ui.tool === "partition"}">${icon("wall", 16)} Перегородка</button><button class="tool-button ${ui.tool === "door" ? "active" : ""}" data-action="tool-door" aria-pressed="${ui.tool === "door"}">${icon("door", 16)} Дверь</button></div><div class="row">${ib("minus", "zoom-out", "Уменьшить")}<span id="zoom-value">${Math.round(ui.zoom * 100)}%</span>${ib("plus", "zoom-in", "Увеличить")}${ib("fit", "fit", "Показать весь план")}</div></div><div id="plan-canvas" class="plan-canvas ${ui.tool ? "drawing" : ""}"></div><div class="canvas-footer"><div class="row footer-toggles"><label class="toggle"><input type="checkbox" id="grid-toggle" ${ui.grid ? "checked" : ""}> Сетка</label><label class="toggle"><input type="checkbox" id="snap-toggle" ${ui.snap ? "checked" : ""}> Шаг 5 см</label><label class="toggle"><input type="checkbox" id="dims-toggle" ${ui.dims ? "checked" : ""}> Размеры</label></div><span class="tool-hint ${ui.tool ? "active" : ""}">${hint}</span><div class="row footer-actions">${warningHTML()}<button class="text-button" data-action="export-plan" title="Скачать план картинкой SVG">${icon("download", 15)} Скачать</button></div></div></section>
+ <aside class="panel inspector" id="inspector">${inspectorHTML()}</aside></div>`;
 }
 function catalogHTML() {
   if (ui.catalog === "furniture")
@@ -261,7 +258,7 @@ function inspectorHTML() {
          .join("")}</select></div>`
      : ""
  }
- <div class="property-section"><div class="row-between"><span>Цена за единицу</span><strong>${item.price === null ? "Не указана" : rub(item.price)}</strong></div>${button("Изменить позицию", "edit-selected", "small ghost")}</div><p class="help-copy">${esc(item.notes)}</p><div class="inspector-actions">${ib("rotate", "rotate", "Повернуть на 90°")}${ib("copy", "duplicate", "Дублировать предмет")}${ib(p.locked ? "lock" : "unlock", "lock", p.locked ? "Разблокировать" : "Закрепить")}${ib("trash", "remove-placement", "Убрать с плана")}</div></div>`;
+ <div class="property-section"><div class="row-between"><span>Цена за единицу</span><strong>${item.price === null ? "Не указана" : rub(item.price)}</strong></div>${button("Изменить позицию", "edit-selected", "small ghost")}</div><p class="help-copy">${esc(item.notes)}</p><p class="help-copy keys-hint">Стрелки: 1 см, Shift + стрелки: 10 см, R: поворот, Delete: убрать с плана.</p><div class="inspector-actions">${ib("rotate", "rotate", "Повернуть на 90°")}${ib("copy", "duplicate", "Дублировать предмет")}${ib(p.locked ? "lock" : "unlock", "lock", p.locked ? "Разблокировать" : "Закрепить")}${ib("trash", "remove-placement", "Убрать с плана")}</div></div>`;
 }
 function propertyFields(o, fixture) {
   const names =
@@ -295,7 +292,7 @@ function propertyFields(o, fixture) {
 function warningHTML() {
   const warnings = diagnostics(S());
   return warnings.length
-    ? `<details class="warning-list"><summary>${icon("alert", 18)} ${warnings.length} замечаний к расстановке</summary>${warnings.map((w) => `<button class="warning-item" data-select="${esc(w.id)}">${esc(w.text)}</button>`).join("")}<p class="help-copy">Это геометрические подсказки, а не проверка норм. Место обслуживания и открывание дверей нужно сверить на месте.</p></details>`
+    ? `<details class="warning-list"><summary>${icon("alert", 16)} Замечания: ${warnings.length}</summary><div class="warning-pop">${warnings.map((w) => `<button class="warning-item" data-select="${esc(w.id)}">${esc(w.text)}</button>`).join("")}<p class="help-copy">Это геометрические подсказки: наложения и выход за стены. Место обслуживания и открывание дверей сверьте на месте.</p></div></details>`
     : "";
 }
 function mountPlan() {
@@ -1332,6 +1329,11 @@ window.addEventListener("hashchange", async () => {
   } catch (error) {
     toast(error.message);
   }
+});
+let resizeTimer = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => ui.tab === "plan" && drawPlan(), 120);
 });
 render();
 await sync.init();

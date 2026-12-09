@@ -1,4 +1,4 @@
-import { createRoom78, createFixtures78 } from "./room78.js?v=20261209-4";
+import { createRoom78, createFixtures78 } from "./room78.js?v=20261209-5";
 export const API_URL = "https://print-studio-shared-20261130.rabimachakalaka.chatgpt.site/api/project";
 export const CATEGORIES = [
   "Оборудование",
@@ -827,11 +827,20 @@ export function findFreeSpot(state, width, depth, prefer) {
     for (let y = Math.min(...ys); y <= Math.max(...ys) - depth; y += 10)
       candidates.push({ x, y, d: Math.hypot(x + width / 2 - want.x, y + depth / 2 - want.y) });
   candidates.sort((a, b) => a.d - b.d);
-  for (const avoid of [[...others, ...zones], others])
+  // Подпись предмета стоит под ним: оставляем под каждым предметом место ещё на две строки.
+  const LABEL = 70,
+    placed = others.slice(0, state.placements.filter((p) => !p.parentId && worldPlacement(state, p)).length),
+    withLabels = [...placed.map((o) => ({ ...o, depth: o.depth + LABEL })), ...others.slice(placed.length)];
+  // Сначала с запасом до соседей (видны подписи, можно пройти), потом ближе, потом и в зонах.
+  for (const [pad, label, avoid] of [
+    [50, LABEL, [...withLabels, ...zones]],
+    [20, 30, [...withLabels, ...zones]],
+    [2, 0, [...others, ...zones]],
+    [2, 0, others],
+  ])
     for (const c of candidates) {
       const rect = { x: c.x, y: c.y, width, depth, rotation: 0 };
-      // Отступ 2 см, чтобы новый предмет не вставал вплотную.
-      const padded = { x: c.x - 2, y: c.y - 2, width: width + 4, depth: depth + 4, rotation: 0 };
+      const padded = { x: c.x - pad, y: c.y - pad, width: width + 2 * pad, depth: depth + 2 * pad + label, rotation: 0 };
       if (corners(rect).every((p) => pointInRoom(room, p)) && !avoid.some((o) => intersects(padded, o)))
         return { x: c.x, y: c.y };
     }

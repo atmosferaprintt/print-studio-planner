@@ -1,5 +1,5 @@
 // Расстояния от выбранного предмета до ближайших стен и соседей, в сантиметрах.
-import { getItem, worldPlacement, corners } from "./model.js?v=20261209-4";
+import { getItem, worldPlacement, corners } from "./model.js?v=20261209-5";
 
 const RAY_CAP = 2000;
 

@@ -3698,3 +3698,162 @@ input.share-link {
 .equip-actions .text-button {
   font-size: 0.8rem;
 }
+
+/* ---------- План на один экран без прокрутки (09.12.2026) ---------- */
+.canvas-footer .footer-toggles,
+.canvas-footer .footer-actions {
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.canvas-footer .tool-hint {
+  flex: 1 1 160px;
+  min-width: 0;
+  text-align: center;
+}
+.canvas-footer .tool-hint.active {
+  color: #5e4456;
+  font-weight: 600;
+}
+.canvas-toolbar .tool-button {
+  min-height: 32px;
+  padding: 4px 10px;
+}
+.canvas-footer .warning-list {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.canvas-footer .warning-list summary {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #fbe9e6;
+  color: #a5463b;
+  font-size: 0.8rem;
+}
+.canvas-footer .warning-pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  width: min(380px, 80vw);
+  max-height: 280px;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgb(20 50 40 / 16%);
+}
+.keys-hint {
+  margin-top: 4px;
+  font-size: 0.75rem;
+}
+
+@media (min-width: 1101px) and (min-height: 520px) {
+  .app-shell.is-plan {
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .is-plan .main-shell {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .is-plan .topbar {
+    min-height: 52px;
+    padding: 8px 20px;
+  }
+  .is-plan #main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    max-width: none;
+    padding: 10px 16px 12px;
+  }
+  .is-plan .access-banner,
+  .is-plan .conflict-banner {
+    flex: none;
+    margin-bottom: 8px;
+    padding: 5px 12px;
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+  .is-plan .access-banner .button,
+  .is-plan .conflict-banner .button {
+    min-height: 28px;
+    padding: 3px 10px;
+  }
+  .is-plan .plan-layout {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: 220px minmax(0, 1fr) 250px;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+    align-items: stretch;
+  }
+  .is-plan .plan-layout > .panel {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .is-plan .catalog-panel .panel-head,
+  .is-plan .inspector .panel-head {
+    min-height: 46px;
+    padding: 10px 12px;
+  }
+  .is-plan .catalog-tabs {
+    padding: 8px 10px;
+    gap: 4px;
+  }
+  .is-plan .catalog-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 10px 10px;
+  }
+  .is-plan .catalog-card {
+    padding: 9px 10px;
+  }
+  .is-plan .canvas-toolbar {
+    flex: none;
+    min-height: 46px;
+    padding: 6px 10px;
+  }
+  .is-plan .plan-canvas {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+  .is-plan .canvas-footer {
+    flex: none;
+    min-height: 40px;
+    padding: 6px 12px;
+    flex-wrap: nowrap;
+  }
+  .is-plan .inspector {
+    grid-column: auto;
+    display: flex;
+    padding-bottom: 0;
+  }
+  .is-plan .inspector .inspector-content {
+    display: block;
+  }
+  .is-plan .inspector > :not(.panel-head) {
+    overflow-y: auto;
+  }
+  .is-plan .inspector-preview {
+    display: none;
+  }
+  .is-plan .inspector .inspector-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: 14px;
+  }
+}
