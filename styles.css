@@ -3353,3 +3353,164 @@ input.share-link {
     min-width: 760px;
   }
 }
+
+/* ---------- Размеры на плане (09.12.2026) ---------- */
+.floorplan .wall-dim path {
+  fill: none;
+  stroke: #7d9386;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.floorplan .wall-dim .wall-dim-ext {
+  stroke: #b9c7be;
+}
+.floorplan .wall-dim-label {
+  fill: #3f5a4b;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+.floorplan .size-label {
+  fill: #6d8578;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.floorplan .plan-object.selected .size-label {
+  fill: #0f7a62;
+  font-weight: 700;
+}
+.floorplan .guide path {
+  fill: none;
+  stroke: #0f7a62;
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+}
+.floorplan .guide-label {
+  fill: #0f7a62;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.floorplan .resize-handle rect {
+  fill: #fff;
+  stroke: #0f7a62;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.floorplan .resize-handle:hover rect {
+  fill: #0f7a62;
+}
+.floorplan .handle-e {
+  cursor: ew-resize;
+}
+.floorplan .handle-s {
+  cursor: ns-resize;
+}
+.floorplan .handle-se {
+  cursor: nwse-resize;
+}
+
+/* Список предметов: группы, размеры, без переносов посреди слова */
+.catalog-panel .panel-head .icon-button {
+  flex-shrink: 0;
+}
+.catalog-group + .catalog-group {
+  margin-top: 14px;
+}
+.catalog-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.catalog-group-title {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6e8478;
+}
+.catalog-group-title span {
+  color: #a3b2a8;
+  font-weight: 600;
+}
+.catalog-title {
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+}
+.catalog-size {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.catalog-flag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #fbf1dc;
+  color: #8a6a1f;
+  font-size: 0.72rem;
+}
+.field-grid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 520px) {
+  .field-grid.three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.catalog-card .catalog-meta {
+  font-size: 0.8rem;
+}
+.catalog-size {
+  white-space: nowrap;
+}
+.catalog-flag {
+  display: inline-block;
+  vertical-align: 1px;
+  font-size: 0.68rem;
+  line-height: 1.5;
+}
+/* На узких экранах список идёт лентой: группы показываем вертикальными ярлыками между карточками. */
+@media (max-width: 1100px) {
+  .catalog-group {
+    display: contents;
+  }
+  .catalog-group + .catalog-group {
+    margin-top: 0;
+  }
+  .catalog-group-title {
+    flex-shrink: 0;
+    align-self: stretch;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 4px;
+    border-radius: 8px;
+    background: #eef3ef;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+  }
+}
+@media (max-width: 1100px) {
+  .catalog-group-title {
+    font-size: 0.6rem;
+    letter-spacing: 0.04em;
+    padding: 4px 3px;
+  }
+}

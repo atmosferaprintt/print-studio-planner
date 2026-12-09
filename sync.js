@@ -1,4 +1,4 @@
-import { API_URL, clone, mergeProjects, validateProject, defaultProject } from "./model.js?v=20261208";
+import { API_URL, clone, mergeProjects, validateProject, defaultProject } from "./model.js?v=20261209";
 const CACHE = "print-studio-cache-v1";
 const KEY = "print-studio-key-v1";
 export class ProjectSync extends EventTarget {

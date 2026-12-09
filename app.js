@@ -21,10 +21,12 @@ import {
   paidForItem,
   expenseTotal,
   expenseCSV,
-} from "./model.js?v=20261208";
-import { icon, previewArt } from "./icons.js?v=20261208";
-import { planSVG, PlanController } from "./plan.js?v=20261208";
-import { ProjectSync } from "./sync.js?v=20261208";
+  findFreeSpot,
+  sizeText,
+} from "./model.js?v=20261209";
+import { icon, previewArt } from "./icons.js?v=20261209";
+import { planSVG, PlanController } from "./plan.js?v=20261209";
+import { ProjectSync } from "./sync.js?v=20261209";
 
 const sync = new ProjectSync();
 const ui = {
@@ -35,6 +37,7 @@ const ui = {
   panX: 0,
   panY: 0,
   grid: true,
+  dims: true,
   snap: true,
   search: "",
   category: "",
@@ -193,14 +196,15 @@ function content() {
 function planPage() {
   return (
     heading(
-      "Всё на своих местах",
-      "Кухня, санузел и кладовка отмечены. Мебель и технику можно перемещать.",
-      button(icon("plus", 18) + " Добавить объект", "catalog", "primary"),
+      "План помещения",
+      "Выберите предмет в списке, и он встанет на свободное место. Тяните предмет, чтобы двигать. Квадратики на краях выбранного предмета меняют его размер.",
+      button(icon("plus", 18) + " Новый предмет", "new-object", "primary"),
+      "ПЛАНИРОВКА",
     ) +
     `<div class="plan-notice">${icon("plan", 18)}<span><strong>Голубое помещение №2 · 78,85 м².</strong> Контур по вашему плану; внутренние перегородки обозначены предварительно.</span></div>
- <div class="plan-layout"><section class="panel catalog-panel"><div class="panel-head"><h2 class="panel-title">Добавить на план</h2></div><div class="catalog-tabs"><button class="chip ${ui.catalog === "project" ? "active" : ""}" data-catalog="project">Из сметы</button><button class="chip ${ui.catalog === "furniture" ? "active" : ""}" data-catalog="furniture">Мебель</button></div><div class="catalog-list">${catalogHTML()}</div><div class="catalog-bottom">${button(icon("plus", 16) + " Свой предмет", "add-item", "small ghost")}</div></section>
- <section class="panel canvas-panel"><div class="canvas-toolbar"><div class="row">${ib("undo", "undo", "Отменить", 'id="undo-button" ' + (!ui.history.length ? "disabled" : ""))}${ib("redo", "redo", "Повторить", !ui.future.length ? "disabled" : "")}<span class="toolbar-divider"></span><label class="toggle"><input type="checkbox" id="grid-toggle" ${ui.grid ? "checked" : ""}> Сетка</label><label class="toggle"><input type="checkbox" id="snap-toggle" ${ui.snap ? "checked" : ""}> Шаг 5 см</label></div><div class="row">${ib("minus", "zoom-out", "Уменьшить")}<span id="zoom-value">${Math.round(ui.zoom * 100)}%</span>${ib("plus", "zoom-in", "Увеличить")}${ib("fit", "fit", "Показать весь план")}</div></div><div id="plan-canvas" class="plan-canvas"></div><div class="canvas-footer"><span><i class="legend-marker equipment"></i> Техника <i class="legend-marker furniture"></i> Мебель <i class="legend-marker fixture"></i> Помещение</span><button class="text-button" data-action="export-plan">${icon("download", 15)} Скачать план</button></div></section>
- <aside class="panel inspector" id="inspector">${inspectorHTML()}</aside></div><div id="plan-warnings">${warningHTML()}</div><p class="help-copy">Стрелки — перемещение на 1 см, Shift + стрелки — на 10 см. R — поворот на 90°. Delete — убрать с плана. Citizen перемещается вместе со своим столом.</p>`
+ <div class="plan-layout"><section class="panel catalog-panel"><div class="panel-head"><h2 class="panel-title">Предметы</h2>${ib("plus", "new-object", "Новый предмет с размерами")}</div><div class="catalog-tabs"><button class="chip ${ui.catalog === "project" ? "active" : ""}" data-catalog="project">Список</button><button class="chip ${ui.catalog === "furniture" ? "active" : ""}" data-catalog="furniture">Типовая мебель</button></div><div class="catalog-list">${catalogHTML()}</div><div class="catalog-bottom">${button(icon("plus", 16) + " Новый предмет с размерами", "new-object", "small secondary")}</div></section>
+ <section class="panel canvas-panel"><div class="canvas-toolbar"><div class="row">${ib("undo", "undo", "Отменить", 'id="undo-button" ' + (!ui.history.length ? "disabled" : ""))}${ib("redo", "redo", "Повторить", !ui.future.length ? "disabled" : "")}<span class="toolbar-divider"></span><label class="toggle"><input type="checkbox" id="grid-toggle" ${ui.grid ? "checked" : ""}> Сетка</label><label class="toggle"><input type="checkbox" id="snap-toggle" ${ui.snap ? "checked" : ""}> Шаг 5 см</label><label class="toggle"><input type="checkbox" id="dims-toggle" ${ui.dims ? "checked" : ""}> Размеры</label></div><div class="row">${ib("minus", "zoom-out", "Уменьшить")}<span id="zoom-value">${Math.round(ui.zoom * 100)}%</span>${ib("plus", "zoom-in", "Увеличить")}${ib("fit", "fit", "Показать весь план")}</div></div><div id="plan-canvas" class="plan-canvas"></div><div class="canvas-footer"><span><i class="legend-marker equipment"></i> Техника <i class="legend-marker furniture"></i> Мебель <i class="legend-marker fixture"></i> Помещение · размеры в см</span><button class="text-button" data-action="export-plan">${icon("download", 15)} Скачать план</button></div></section>
+ <aside class="panel inspector" id="inspector">${inspectorHTML()}</aside></div><div id="plan-warnings">${warningHTML()}</div><p class="help-copy">Стрелки двигают выбранный предмет на 1 см, Shift + стрелки на 10 см. R поворачивает на 90°, Delete убирает с плана. Техника на столе двигается вместе со столом. Цифры у выбранного предмета показывают расстояние до стен и соседей.</p>`
   );
 }
 function catalogHTML() {
@@ -212,24 +216,38 @@ function catalogHTML() {
       )
       .join("");
   const items = S().items.filter((x) => ["Оборудование", "Мебель"].includes(x.category));
-  return (
-    items
-      .map((x) => {
-        const count = S().placements.filter((p) => p.itemId === x.id).length;
-        return `<button class="catalog-card ${count >= x.quantity ? "is-placed" : ""}" data-place="${esc(x.id)}"><span class="catalog-icon">${icon(x.kind === "table" ? "table" : "printer", 23)}</span><span><span class="catalog-title">${esc(x.name)}</span><span class="catalog-meta">${count}/${x.quantity} на плане${x.mount === "table" ? " · на столе" : ""}</span></span><span class="catalog-add">${count >= x.quantity ? icon("check", 16) : "+"}</span></button>`;
-      })
-      .join("") || '<div class="empty-state">Добавьте оборудование в смету</div>'
-  );
+  if (!items.length) return '<div class="empty-state">Пока нет предметов. Нажмите «Новый предмет».</div>';
+  const groups = new Map(GROUP_ORDER.map((g) => [g, []]));
+  for (const x of items) groups.get(groupOf(x)).push(x);
+  return [...groups]
+    .filter(([, list]) => list.length)
+    .map(
+      ([title, list]) =>
+        `<div class="catalog-group"><div class="catalog-group-title">${title}<span>${list.length}</span></div>${list
+          .map((x) => {
+            const count = S().placements.filter((p) => p.itemId === x.id).length,
+              done = count >= x.quantity;
+            return `<button class="catalog-card ${done ? "is-placed" : ""}" data-place="${esc(x.id)}" title="${done ? "Показать на плане" : "Поставить на план"}"><span><span class="catalog-title">${esc(x.name)}</span><span class="catalog-meta"><span class="catalog-size">${sizeText(x.width, x.depth)} см</span>${x.estimated ? '<span class="catalog-flag">примерно</span>' : ""}<br>${count} из ${x.quantity} на плане${x.mount === "table" ? " · на столе" : ""}</span></span><span class="catalog-add">${done ? icon("check", 16) : "+"}</span></button>`;
+          })
+          .join("")}</div>`,
+    )
+    .join("");
+}
+const GROUP_ORDER = ["Техника", "Мебель", "Хранение", "Кухня и санузел"];
+function groupOf(i) {
+  if (["sink", "toilet", "fridge"].includes(i.kind) || /кухн/i.test(i.name)) return "Кухня и санузел";
+  if (i.kind === "rack") return "Хранение";
+  return i.category === "Оборудование" ? "Техника" : "Мебель";
 }
 function inspectorHTML() {
   const { p, item, fixture } = selected();
   if (fixture)
     return `<div class="panel-head"><h2 class="panel-title">Элемент помещения</h2>${ib("close", "deselect", "Снять выделение")}</div><div class="inspector-content"><h3>${esc(fixture.name)}</h3><p class="object-meta">${fixture.estimated ? "Размер и положение примерные" : "Размер по фото; положение предварительное"}</p>${propertyFields(fixture, true)}<div class="inspector-actions">${button(icon(fixture.locked ? "lock" : "unlock", 17) + (fixture.locked ? " Разблокировать" : " Зафиксировать"), "lock", "secondary")}${button("Убрать элемент", "remove-fixture", "ghost danger")}</div></div>`;
   if (!p || !item)
-    return `<div class="panel-head"><h2 class="panel-title">Свойства объекта</h2></div><div class="empty-state">${icon("plan", 36)}<h3>Выберите предмет</h3><p>Нажмите на технику или мебель, чтобы изменить её размеры и положение.</p></div><div class="inspector-content"><div class="help-copy">Радиаторы и выступы тоже редактируются. По умолчанию они закреплены.</div></div>`;
+    return `<div class="panel-head"><h2 class="panel-title">Свойства объекта</h2></div><div class="empty-state">${icon("plan", 36)}<h3>Выберите предмет</h3><p>Нажмите на предмет на плане: появятся его размеры, расстояния до стен и квадратики для изменения размера.</p></div><div class="inspector-content"><div class="help-copy">Радиаторы и выступы тоже редактируются. По умолчанию они закреплены.</div></div>`;
   const parent = p.parentId ? S().placements.find((v) => v.id === p.parentId) : null;
   return `<div class="panel-head"><h2 class="panel-title">Выбранный объект</h2>${ib("close", "deselect", "Снять выделение")}</div><div class="inspector-preview">${previewArt(item.kind)}</div><div class="inspector-content"><span class="badge teal">${item.mount === "table" ? "На столе" : "На полу"}</span><h3 class="object-title">${esc(item.name)}</h3><p class="object-meta">${esc(item.specs || item.category)}</p>${item.estimated ? '<div class="badge warning">Габариты уточнить</div>' : ""}
- ${propertyFields({ ...p, width: item.width, depth: item.depth, height: item.height }, false)}
+ ${propertyFields({ ...p, width: item.width, depth: item.depth, height: item.height }, false)}${item.quantity > 1 ? `<p class="help-copy">Размер общий для всех ${item.quantity} шт. этой позиции.</p>` : ""}
  ${
    item.mount === "table"
      ? `<div class="field"><label for="parent-select">На каком столе</label><select id="parent-select" data-parent-select>${S()
@@ -289,7 +307,14 @@ function mountPlan() {
 }
 function drawPlan() {
   const el = document.querySelector("#plan-canvas");
-  if (el) el.innerHTML = planSVG(S(), ui.selected, ui);
+  if (!el) return;
+  el.innerHTML = planSVG(S(), ui.selected, ui);
+  // Подписи размеров держат одинаковый размер на экране: узнаём, сколько пикселей в сантиметре плана.
+  const px = el.querySelector("svg")?.getScreenCTM()?.a;
+  if (px && (!ui.unitPx || Math.abs(px - ui.unitPx) / ui.unitPx > 0.04)) {
+    ui.unitPx = px;
+    el.innerHTML = planSVG(S(), ui.selected, ui);
+  }
 }
 
 function budgetPage() {
@@ -384,6 +409,25 @@ function showDialog(title, body, footer = "", form = "") {
 }
 function field(name, label, value = "", type = "text", attrs = "") {
   return `<div class="field"><label for="field-${name}">${label}</label><input id="field-${name}" name="${name}" type="${type}" value="${esc(value)}" ${attrs}></div>`;
+}
+const OBJECT_KINDS = [
+  ["table", "Стол", "Мебель"],
+  ["rack", "Стеллаж или полка", "Мебель"],
+  ["wardrobe", "Шкаф или тумба", "Мебель"],
+  ["chair", "Стул или кресло", "Мебель"],
+  ["sofa", "Диван", "Мебель"],
+  ["custom", "Техника", "Оборудование"],
+  ["custom-furniture", "Другое", "Мебель"],
+];
+function newObjectDialog() {
+  showDialog(
+    "Новый предмет",
+    `<div class="form-stack">${field("name", "Название", "", "text", 'required maxlength="250" placeholder="Например, тумба под резак"')}<div class="field-grid three">${field("width", "Ширина, см", "", "number", 'required min="5" max="2000" step="0.1" inputmode="decimal" placeholder="80"')}${field("depth", "Глубина, см", "", "number", 'required min="5" max="2000" step="0.1" inputmode="decimal" placeholder="60"')}${field("height", "Высота, см", "", "number", 'min="1" max="2000" step="0.1" inputmode="decimal" placeholder="необяз."')}</div><div class="field-grid"><div class="field"><label for="field-kind">Что это</label><select id="field-kind" name="kind">${OBJECT_KINDS.map(([v, l]) => option(v, "table", l)).join("")}</select></div>${field("quantity", "Сколько штук", 1, "number", 'required min="1" max="50"')}</div><label class="toggle"><input name="place" type="checkbox" checked> Сразу поставить на план</label><p class="help-copy">Ширина считается слева направо, глубина от стены к проходу. Предмет появится и в смете, цену можно добавить позже.</p></div>`,
+    button("Отмена", "close-dialog", "secondary", 'type="button"') +
+      '<button class="button primary" type="submit">Добавить</button>',
+    "object",
+  );
+  document.querySelector("#field-name")?.focus();
 }
 function itemDialog(id) {
   const item = S().items.find((x) => x.id === id) || makeItem(null);
@@ -511,6 +555,13 @@ function placeItem(id) {
   }
   addPlacement(item, null);
 }
+// Центр видимой части плана: туда ставим новый предмет.
+function viewCenter() {
+  // Без сдвига и увеличения ставим в середину зала, иначе в центр того, что видно на экране.
+  if (!ui.panX && !ui.panY && ui.zoom === 1) return null;
+  const r = S().room;
+  return { x: r.width / 2 + (ui.panX || 0), y: r.length / 2 + (ui.panY || 0) };
+}
 function addPlacement(item, parentId) {
   let newId;
   commit((s) => {
@@ -518,8 +569,7 @@ function addPlacement(item, parentId) {
     s.placements.push({
       id: newId,
       itemId: item.id,
-      x: parentId ? 10 : 60 + (s.placements.length % 4) * 55,
-      y: parentId ? 10 : 230 + (s.placements.length % 3) * 65,
+      ...(parentId ? { x: 10, y: 10 } : findFreeSpot(s, item.width, item.depth, viewCenter())),
       rotation: 0,
       parentId,
       locked: false,
@@ -690,6 +740,9 @@ async function handleClick(e) {
     case "add-item":
       itemDialog();
       break;
+    case "new-object":
+      newObjectDialog();
+      break;
     case "edit-item":
       itemDialog(id);
       break;
@@ -855,8 +908,8 @@ app.addEventListener("change", (e) => {
     document.querySelector("#budget-rows").innerHTML = budgetRows();
     return;
   }
-  if (el.id === "grid-toggle" || el.id === "snap-toggle") {
-    ui[el.id === "grid-toggle" ? "grid" : "snap"] = el.checked;
+  if (el.id === "grid-toggle" || el.id === "snap-toggle" || el.id === "dims-toggle") {
+    ui[{ "grid-toggle": "grid", "snap-toggle": "snap", "dims-toggle": "dims" }[el.id]] = el.checked;
     drawPlan();
     return;
   }
@@ -964,6 +1017,34 @@ dialog.addEventListener("submit", async (e) => {
     v = Object.fromEntries(data.entries()),
     type = form.dataset.form;
   try {
+    if (type === "object") {
+      const width = number(v.width, NaN),
+        depth = number(v.depth, NaN),
+        height = v.height.trim() === "" ? 75 : number(v.height, NaN),
+        quantity = Math.round(clamp(number(v.quantity, 1), 1, 50));
+      if (!v.name.trim()) throw Error("Напишите название.");
+      if (![width, depth].every((n) => Number.isFinite(n) && n >= 5 && n <= 2000))
+        throw Error("Ширина и глубина: от 5 до 2000 см.");
+      if (!Number.isFinite(height) || height < 1 || height > 2000) throw Error("Высота: от 1 до 2000 см.");
+      const kindRow = OBJECT_KINDS.find((k) => k[0] === v.kind) || OBJECT_KINDS[0],
+        item = makeItem(null, {
+          name: v.name.trim(),
+          category: kindRow[2],
+          kind: kindRow[0] === "custom-furniture" ? "custom" : kindRow[0],
+          width: round(width),
+          depth: round(depth),
+          height: round(height),
+          quantity,
+          mount: "floor",
+          estimated: false,
+        });
+      dialog.close();
+      commit((s) => s.items.push(item), false);
+      if (data.has("place")) addPlacement(item, null);
+      else render();
+      toast(data.has("place") ? "Предмет на плане. Перетащите его на нужное место." : "Предмет добавлен в список.");
+      return;
+    }
     if (type === "item") {
       const price = v.price.trim() === "" ? null : number(v.price, -1);
       if (price !== null && (price < 0 || price > 1e10)) throw Error("Введите корректную цену.");

@@ -14,6 +14,11 @@ import {
   expenseCSV,
   pointInRoom,
   number,
+  resizeKeepingCorner,
+  findFreeSpot,
+  sizeText,
+  intersects,
+  corners,
 } from "../model.js";
 
 test("budget separates unknown, monthly, paid and outstanding amounts", () => {
@@ -157,4 +162,26 @@ test("L shaped room excludes neighbouring unit and preserves room zones on impor
   const bad = clone(s);
   bad.room.outline[0].x = NaN;
   assert.throws(() => validateProject(bad));
+});
+
+test("resizing keeps the opposite corner in place, also for rotated objects", () => {
+  assert.deepEqual(resizeKeepingCorner({ x: 10, y: 20, rotation: 0 }, 100, 50, 150, 80), { x: 10, y: 20 });
+  // Повёрнут на 90°: верхний левый угол в осях предмета стоит в точке (175, 75).
+  const p = { x: 100, y: 100, rotation: 90 };
+  const next = resizeKeepingCorner(p, 100, 50, 120, 50);
+  const before = corners({ ...p, width: 100, depth: 50 })[0],
+    after = corners({ ...next, rotation: 90, width: 120, depth: 50 })[0];
+  assert.ok(Math.abs(before.x - after.x) < 0.11 && Math.abs(before.y - after.y) < 0.11);
+  assert.equal(sizeText(157.4, 78.7), "157×79");
+});
+
+test("new objects land inside the room on a free spot, outside marked zones", () => {
+  const s = defaultProject();
+  const spot = findFreeSpot(s, 80, 60);
+  const rect = { ...spot, width: 80, depth: 60, rotation: 0 };
+  assert.ok(corners(rect).every((c) => pointInRoom(s.room, c)));
+  for (const p of s.placements.filter((x) => !x.parentId))
+    assert.ok(!intersects(rect, worldPlacement(s, p)), "не пересекается с " + p.id);
+  for (const z of s.room.zones || [])
+    assert.ok(!intersects(rect, { x: z.x, y: z.y, width: z.width, depth: z.depth, rotation: 0 }), "вне зоны " + z.name);
 });

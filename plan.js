@@ -9,8 +9,94 @@ import {
   clamp,
   escapeHTML as esc,
   cm,
-} from "./model.js?v=20261208";
-import { equipmentDrawing } from "./icons.js?v=20261208";
+  sizeText,
+  resizeKeepingCorner,
+} from "./model.js?v=20261209";
+import { equipmentDrawing } from "./icons.js?v=20261209";
+import { clearAround } from "./clearance.js?v=20261209";
+
+function insidePoly(poly, x, y) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[j],
+      b = poly[i];
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+// Длины стен снаружи контура, в сантиметрах.
+function wallDimensions(points, openings, k) {
+  const nearSeg = (pt, a, b) => {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      t = clamp(((pt.x - a.x) * dx + (pt.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    return Math.hypot(a.x + dx * t - pt.x, a.y + dy * t - pt.y) < 1;
+  };
+  return points
+    .map((a, i) => {
+      const b = points[(i + 1) % points.length],
+        dx = b.x - a.x,
+        dy = b.y - a.y,
+        len = Math.hypot(dx, dy);
+      if (len < 40) return "";
+      let n = { x: dy / len, y: -dx / len };
+      const mx = (a.x + b.x) / 2,
+        my = (a.y + b.y) / 2;
+      if (insidePoly(points, mx + n.x * 4, my + n.y * 4)) n = { x: -n.x, y: -n.y };
+      const opening = (openings || []).some(
+        (o) => nearSeg({ x: o.x1, y: o.y1 }, a, b) && nearSeg({ x: o.x2, y: o.y2 }, a, b),
+      );
+      const off = opening ? 82 : 44,
+        A = { x: a.x + n.x * off, y: a.y + n.y * off },
+        B = { x: b.x + n.x * off, y: b.y + n.y * off },
+        vertical = Math.abs(dy) > Math.abs(dx),
+        lx = mx + n.x * (off + 9 * k),
+        ly = my + n.y * (off + 9 * k);
+      return `<g class="wall-dim"><path class="wall-dim-ext" d="M${a.x + n.x * 10} ${a.y + n.y * 10}L${a.x + n.x * (off + 8)} ${a.y + n.y * (off + 8)}M${b.x + n.x * 10} ${b.y + n.y * 10}L${b.x + n.x * (off + 8)} ${b.y + n.y * (off + 8)}"/><path d="M${A.x} ${A.y}L${B.x} ${B.y}M${A.x - 6} ${A.y + 6}l12 -12M${B.x - 6} ${B.y + 6}l12 -12"/><text class="wall-dim-label" x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="central" style="font-size:${11.5 * k}px"${vertical ? ` transform="rotate(-90 ${lx} ${ly})"` : ""}>${Math.round(len)}</text></g>`;
+    })
+    .join("");
+}
+
+// Выбранный предмет: расстояния до стен и соседей и квадратики для изменения размера.
+function selectionOverlay(state, selectedId, k) {
+  const p = state.placements.find((x) => x.id === selectedId);
+  if (!p || p.parentId) return "";
+  const item = getItem(state, p),
+    r = worldPlacement(state, p);
+  if (!item || !r) return { under: "", over: "" };
+  let under = "",
+    out = "";
+  for (const s of clearAround(state, p)) {
+    if (s.dist === null || s.dist < 1 || s.dist > 900) continue;
+    // Подпись предмета стоит под ним, поэтому цифру нижней линии уводим ближе к соседу.
+    const t = s.n.y > 0.7 ? 0.74 : 0.5,
+      mx = s.from.x + (s.to.x - s.from.x) * t,
+      my = s.from.y + (s.to.y - s.from.y) * t,
+      vertical = Math.abs(s.n.y) > Math.abs(s.n.x),
+      lx = mx + (vertical ? 5 * k : 0),
+      ly = my + (vertical ? 0 : -8 * k),
+      tick = 5 * k;
+    under += `<g class="guide"><path d="M${s.from.x} ${s.from.y}L${s.to.x} ${s.to.y}M${s.to.x - s.n.y * tick} ${s.to.y + s.n.x * tick}L${s.to.x + s.n.y * tick} ${s.to.y - s.n.x * tick}"/></g>`;
+    out += `<text class="guide-label" x="${lx}" y="${ly}" text-anchor="${vertical ? "start" : "middle"}" dominant-baseline="central" style="font-size:${11.5 * k}px">${Math.round(s.dist)}</text>`;
+  }
+  if (!p.locked) {
+    const cx = r.x + r.width / 2,
+      cy = r.y + r.depth / 2,
+      hs = 10 * k;
+    for (const [key, u, v] of [
+      ["e", r.width / 2, 0],
+      ["s", 0, r.depth / 2],
+      ["se", r.width / 2, r.depth / 2],
+    ]) {
+      const q = rotatePoint(u, v, r.rotation || 0),
+        hx = cx + q.x,
+        hy = cy + q.y;
+      out += `<g class="resize-handle handle-${key}" data-handle="${key}" data-for="${esc(p.id)}"><title>Потяните, чтобы изменить ${key === "e" ? "ширину" : key === "s" ? "глубину" : "размер"}</title><circle cx="${hx}" cy="${hy}" r="${hs * 1.7}" fill="transparent"/><rect x="${hx - hs / 2}" y="${hy - hs / 2}" width="${hs}" height="${hs}" rx="${hs * 0.25}" transform="rotate(${r.rotation || 0} ${hx} ${hy})"/></g>`;
+    }
+  }
+  return { under: `<g class="selection-guides">${under}</g>`, over: `<g class="selection-overlay">${out}</g>` };
+}
 function dimension(x1, y1, x2, y2, label, estimated = false) {
   return `<g class="dimension ${estimated ? "estimated" : ""}"><path d="M${x1} ${y1}L${x2} ${y2}"/><path d="M${x1 - 4} ${y1 - 4}l8 8M${x2 - 4} ${y2 - 4}l8 8"/><text class="dimension-label" x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 9}" text-anchor="middle"${x1 === x2 ? ` transform="rotate(-90 ${(x1 + x2) / 2} ${(y1 + y2) / 2 - 9})"` : ""}>${esc(label)}</text></g>`;
 }
@@ -19,8 +105,13 @@ export function planSVG(state, selected, options = {}) {
     w = r.width,
     h = r.length,
     zoom = options.zoom || 1;
-  const vw = (w + 180) / zoom,
-    vh = (h + 170) / zoom,
+  const dims = options.dims !== false,
+    margin = dims ? 270 : 180,
+    k = 1 / (options.unitPx || 0.52),
+    sizeFont = 10 * k,
+    fits = (text, along, across, fs) => text.length * fs * 0.6 <= along * 0.92 && fs * 1.15 <= across;
+  const vw = (w + margin) / zoom,
+    vh = (h + margin - 10) / zoom,
     vx = (w - vw) / 2 + (options.panX || 0),
     vy = (h - vh) / 2 + (options.panY || 0);
   const points = r.outline || [
@@ -57,15 +148,34 @@ export function planSVG(state, selected, options = {}) {
         labelX = g.x + item.width / 2,
         labelY = item.labelInside ? g.y + item.depth / 2 : Math.max(...cc.map((c) => c.y)) + 24;
       const angle = item.labelInside ? (g.rotation + (item.depth > item.width ? 90 : 0)) % 180 || 0 : 0;
-      let label =
-        !p.parentId && !item.hideLabel && item.kind !== "chair"
-          ? `<text class="object-label" text-anchor="middle" x="${labelX}" y="${labelY}"${item.labelInside ? ` dominant-baseline="central" transform="rotate(${angle === 90 ? -90 : angle} ${labelX} ${labelY})" style="paint-order:stroke;stroke:#fff;stroke-width:6;stroke-linejoin:round"` : ""}>${esc(item.shortName || (item.name.length > 23 ? item.name.slice(0, 21) + "…" : item.name))}</text>`
-          : "";
+      const shown = !p.parentId && !item.hideLabel && item.kind !== "chair",
+        size = sizeText(item.width, item.depth),
+        name = esc(item.shortName || (item.name.length > 23 ? item.name.slice(0, 21) + "…" : item.name));
+      let label = shown
+        ? `<text class="object-label" text-anchor="middle" x="${labelX}" y="${labelY}"${item.labelInside ? ` dominant-baseline="central" transform="rotate(${angle === 90 ? -90 : angle} ${labelX} ${labelY})" style="paint-order:stroke;stroke:#fff;stroke-width:6;stroke-linejoin:round"` : ""}>${name}</text>`
+        : "";
       if (item.labelInside)
         label += label.replace(
           ' style="paint-order:stroke;stroke:#fff;stroke-width:6;stroke-linejoin:round"',
           "",
         );
+      if (dims && !p.parentId) {
+        const style = ` style="font-size:${sizeFont}px"`;
+        if (shown && !item.labelInside)
+          label += `<text class="size-label" text-anchor="middle" x="${labelX}" y="${labelY + 3 + sizeFont}"${style}>${size}</text>`;
+        else if (shown) {
+          // Длинная подпись внутри: размер второй строкой.
+          label += `<text class="size-label" text-anchor="middle" dominant-baseline="central" x="${labelX}" y="${labelY + 16}"${style} transform="rotate(${angle === 90 ? -90 : angle} ${labelX} ${labelY})">${size}</text>`;
+        } else {
+          const sx = g.x + item.width / 2,
+            sy = g.y + item.depth / 2,
+            upright = (item.depth > item.width * 1.2) !== (Math.round((g.rotation || 0) / 90) % 2 === 1),
+            wv = Math.round((g.rotation || 0) / 90) % 2 ? item.depth : item.width,
+            hv = Math.round((g.rotation || 0) / 90) % 2 ? item.width : item.depth;
+          if (fits(size, upright ? hv : wv, upright ? wv : hv, sizeFont) || selected === p.id)
+            label += `<text class="size-label inside" text-anchor="middle" dominant-baseline="central" x="${sx}" y="${sy}"${style}${upright ? ` transform="rotate(-90 ${sx} ${sy})"` : ""}>${size}</text>`;
+        }
+      }
       return `<g class="plan-object ${selected === p.id ? "selected" : ""} ${p.locked ? "locked" : ""} ${bad.has(p.id) ? "collision" : ""}" data-placement="${esc(p.id)}" tabindex="0" role="button" aria-label="${esc(item.name)}: ${cm(g.x)}, ${cm(g.y)} см"><title>${esc(item.name)} · ${cm(item.width)} × ${cm(item.depth)} см${p.parentId ? " · на столе" : ""}</title><g transform="translate(${g.x + item.width / 2} ${g.y + item.depth / 2}) rotate(${g.rotation}) translate(${-item.width / 2} ${-item.depth / 2})"><rect class="outline" x="-3" y="-3" width="${item.width + 6}" height="${item.depth + 6}" rx="5" fill="transparent" stroke="transparent" stroke-width="2"/>${equipmentDrawing(item.kind, item.width, item.depth)}</g>${label}</g>`;
     })
     .join("");
@@ -81,7 +191,8 @@ export function planSVG(state, selected, options = {}) {
         const doorX = w - r.pipesDepth - r.pier - r.mainDoor;
         return `<path d="M${doorX} ${h}h${r.mainDoor}M0 ${r.sideWall}v${r.sideDoor}" stroke="#fff" stroke-width="12"/><text x="${doorX + r.mainDoor / 2}" y="${h + 36}" text-anchor="middle" class="opening-label">Вход</text>`;
       })();
-  return `<svg class="floorplan" viewBox="${vx} ${vy} ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg" aria-label="Г-образный план помещения. Мебель и оборудование можно перемещать." role="img"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#cfd8da" stroke-width=".45"/></pattern><clipPath id="room-clip"><polygon points="${contour}"/></clipPath></defs><polygon points="${contour}" fill="#fff"/><g clip-path="url(#room-clip)">${zones}${options.grid !== false ? `<rect width="${w}" height="${h}" fill="url(#grid)"/>` : ""}</g><polygon class="wall" points="${contour}"/>${openings}${fixtures}${placements}</svg>`;
+  const sel = selectionOverlay(state, selected, k) || { under: "", over: "" };
+  return `<svg class="floorplan" viewBox="${vx} ${vy} ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg" aria-label="Г-образный план помещения. Мебель и оборудование можно перемещать." role="img"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#cfd8da" stroke-width=".45"/></pattern><clipPath id="room-clip"><polygon points="${contour}"/></clipPath></defs><polygon points="${contour}" fill="#fff"/><g clip-path="url(#room-clip)">${zones}${options.grid !== false ? `<rect width="${w}" height="${h}" fill="url(#grid)"/>` : ""}</g><polygon class="wall" points="${contour}"/>${dims ? wallDimensions(points, r.outline ? r.openings : [], k) : ""}${openings}${fixtures}${sel.under}${placements}${sel.over}</svg>`;
 }
 
 export class PlanController {
@@ -111,6 +222,27 @@ export class PlanController {
   }
   pointerDown(e) {
     if (e.button !== 0) return;
+    const hEl = e.target.closest("[data-handle]");
+    if (hEl) {
+      const state = this.getState(),
+        p = state.placements.find((x) => x.id === hEl.dataset.for),
+        item = p && getItem(state, p);
+      if (!p || !item || p.locked) return;
+      e.preventDefault();
+      this.drag = {
+        mode: "resize",
+        handle: hEl.dataset.handle,
+        id: p.id,
+        w0: item.width,
+        d0: item.depth,
+        x0: p.x,
+        y0: p.y,
+        before: clone(state),
+        moved: false,
+      };
+      this.container.setPointerCapture(e.pointerId);
+      return;
+    }
     const pEl = e.target.closest("[data-placement]"),
       fEl = e.target.closest("[data-fixture]");
     const id = pEl?.dataset.placement || fEl?.dataset.fixture;
@@ -127,9 +259,38 @@ export class PlanController {
     this.drag = { id, fixture: !!fEl, start, x: obj.x, y: obj.y, before: clone(state), moved: false };
     this.container.setPointerCapture(e.pointerId);
   }
+  // Изменение размера за квадратик: противоположный угол остаётся на месте.
+  resizeMove(e) {
+    const d = this.drag,
+      state = this.getState(),
+      p = state.placements.find((x) => x.id === d.id),
+      item = p && getItem(state, p);
+    if (!p || !item) return;
+    const rot = p.rotation || 0,
+      a = rotatePoint(-d.w0 / 2, -d.d0 / 2, rot),
+      anchor = { x: d.x0 + d.w0 / 2 + a.x, y: d.y0 + d.d0 / 2 + a.y },
+      q = this.point(e),
+      loc = rotatePoint(q.x - anchor.x, q.y - anchor.y, -rot),
+      step = this.options().snap ? 5 : 1,
+      fit = (v) => clamp(Math.round(v / step) * step, 10, 2000),
+      nw = d.handle.includes("e") ? fit(loc.x) : d.w0,
+      nd = d.handle.includes("s") ? fit(loc.y) : d.d0;
+    if (nw === item.width && nd === item.depth) return;
+    const pos = resizeKeepingCorner({ x: d.x0, y: d.y0, rotation: rot }, d.w0, d.d0, nw, nd);
+    item.width = nw;
+    item.depth = nd;
+    p.x = pos.x;
+    p.y = pos.y;
+    d.moved = true;
+    this.onLive();
+  }
   pointerMove(e) {
     if (!this.drag) return;
     e.preventDefault();
+    if (this.drag.mode === "resize") {
+      this.resizeMove(e);
+      return;
+    }
     const state = this.getState(),
       d = this.drag,
       obj = (d.fixture ? state.fixtures : state.placements).find((x) => x.id === d.id);

@@ -1,4 +1,4 @@
-import { createRoom78, createFixtures78 } from "./room78.js?v=20261208";
+import { createRoom78, createFixtures78 } from "./room78.js?v=20261209";
 export const API_URL = "https://print-studio-shared-20261130.rabimachakalaka.chatgpt.site/api/project";
 export const CATEGORIES = [
   "Оборудование",
@@ -767,4 +767,76 @@ export function budgetCSV(s) {
       i.notes,
     ]);
   return "\uFEFF" + rows.map((r) => r.map(cell).join(";")).join("\r\n");
+}
+
+// ---------- Размеры и место на плане ----------
+
+// Подпись размера на плане: ширина × глубина в целых сантиметрах.
+export const sizeText = (w, d) => `${Math.round(w)}×${Math.round(d)}`;
+
+// Новое положение предмета после изменения размера: верхний левый угол (в осях предмета) остаётся на месте.
+export function resizeKeepingCorner(p, oldW, oldD, newW, newD) {
+  const cx = p.x + oldW / 2,
+    cy = p.y + oldD / 2,
+    a = rotatePoint(-oldW / 2, -oldD / 2, p.rotation || 0),
+    anchor = { x: cx + a.x, y: cy + a.y },
+    b = rotatePoint(newW / 2, newD / 2, p.rotation || 0),
+    ncx = anchor.x + b.x,
+    ncy = anchor.y + b.y;
+  return { x: round(ncx - newW / 2), y: round(ncy - newD / 2) };
+}
+
+// Центр тяжести контура: для Г-образного помещения он лежит в основном зале, а не на углу.
+function centroid(poly) {
+  let a = 0,
+    cx = 0,
+    cy = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i],
+      q = poly[(i + 1) % poly.length],
+      f = p.x * q.y - q.x * p.y;
+    a += f;
+    cx += (p.x + q.x) * f;
+    cy += (p.y + q.y) * f;
+  }
+  return a ? { x: cx / (3 * a), y: cy / (3 * a) } : poly[0];
+}
+
+// Свободное место для нового предмета: ближайшая к желаемой точке позиция внутри помещения без пересечений.
+// Сначала обходим отмеченные зоны (кухня, санузел, кладовка, клиентская), потом, если места нет, разрешаем и их.
+export function findFreeSpot(state, width, depth, prefer) {
+  const room = state.room,
+    poly = room.outline || [
+      { x: 0, y: 0 },
+      { x: room.width, y: 0 },
+      { x: room.width, y: room.length },
+      { x: 0, y: room.length },
+    ],
+    xs = poly.map((p) => p.x),
+    ys = poly.map((p) => p.y),
+    want = prefer || centroid(poly),
+    others = [
+      ...state.placements
+        .filter((p) => !p.parentId)
+        .map((p) => worldPlacement(state, p))
+        .filter(Boolean),
+      ...(state.fixtures || [])
+        .filter((f) => f.kind !== "door")
+        .map((f) => ({ x: f.x, y: f.y, width: f.width, depth: f.depth, rotation: f.rotation || 0 })),
+    ],
+    zones = (room.zones || []).map((z) => ({ x: z.x, y: z.y, width: z.width, depth: z.depth, rotation: 0 })),
+    candidates = [];
+  for (let x = Math.min(...xs); x <= Math.max(...xs) - width; x += 10)
+    for (let y = Math.min(...ys); y <= Math.max(...ys) - depth; y += 10)
+      candidates.push({ x, y, d: Math.hypot(x + width / 2 - want.x, y + depth / 2 - want.y) });
+  candidates.sort((a, b) => a.d - b.d);
+  for (const avoid of [[...others, ...zones], others])
+    for (const c of candidates) {
+      const rect = { x: c.x, y: c.y, width, depth, rotation: 0 };
+      // Отступ 2 см, чтобы новый предмет не вставал вплотную.
+      const padded = { x: c.x - 2, y: c.y - 2, width: width + 4, depth: depth + 4, rotation: 0 };
+      if (corners(rect).every((p) => pointInRoom(room, p)) && !avoid.some((o) => intersects(padded, o)))
+        return { x: c.x, y: c.y };
+    }
+  return { x: round(want.x - width / 2), y: round(want.y - depth / 2) };
 }
