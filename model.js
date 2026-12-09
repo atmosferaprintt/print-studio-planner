@@ -1,4 +1,4 @@
-import { createRoom78, createFixtures78 } from "./room78.js?v=20261209";
+import { createRoom78, createFixtures78 } from "./room78.js?v=20261209-2";
 export const API_URL = "https://print-studio-shared-20261130.rabimachakalaka.chatgpt.site/api/project";
 export const CATEGORIES = [
   "Оборудование",
