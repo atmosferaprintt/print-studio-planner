@@ -26,10 +26,10 @@ import {
   removePresetPartitions,
   removePresetPlacements,
   partitionFromLine,
-} from "./model.js?v=20261209-5";
-import { icon, previewArt } from "./icons.js?v=20261209-5";
-import { planSVG, PlanController } from "./plan.js?v=20261209-5";
-import { ProjectSync } from "./sync.js?v=20261209-5";
+} from "./model.js?v=20261209-6";
+import { icon, previewArt } from "./icons.js?v=20261209-6";
+import { planSVG, PlanController } from "./plan.js?v=20261209-6";
+import { ProjectSync } from "./sync.js?v=20261209-6";
 
 const sync = new ProjectSync();
 const ui = {
@@ -147,39 +147,31 @@ function render() {
   const s = S(),
     t = totals(s),
     tab = tabs.find((x) => x[0] === ui.tab);
-  app.innerHTML = `<div class="app-shell ${ui.tab === "plan" ? "is-plan" : ""}"><aside class="sidebar"><a href="#" class="brand" data-action="home"><span class="brand-mark">${icon("plan", 28)}</span><span class="brand-name">типография<span>план запуска</span></span></a><div class="sidebar-project"><span class="eyebrow">РАБОЧИЙ ПРОЕКТ</span><button class="project-name" data-action="rename">${esc(s.title)} ${icon("edit", 14)}</button></div><nav class="sidebar-nav" aria-label="Разделы проекта">${tabs.map(([id, i, name]) => `<button class="nav-button ${ui.tab === id ? "active" : ""}" data-tab="${id}" ${ui.tab === id ? 'aria-current="page"' : ""}><span class="nav-icon">${icon(i)}</span>${name}${id === "budget" ? `<span class="nav-count">${s.items.length}</span>` : ""}</button>`).join("")}</nav><div class="sidebar-bottom"><div class="sidebar-summary"><span>Смета на запуск</span><strong>${rub(t.oneOff)}</strong><small>${t.unknown ? `${t.unknown} поз. без цены` : "Все цены заполнены"}</small><div class="mini-progress"><i style="width:${s.items.length ? Math.round(((s.items.length - t.unknown) / s.items.length) * 100) : 0}%"></i></div></div><p>Сначала план.<br>Потом большая история.</p><button class="sidebar-help" data-action="help">${icon("help", 17)} Как пользоваться</button></div></aside>
- <div class="main-shell"><header class="topbar"><div class="breadcrumb">Проект <span>/</span> <strong>${tab[2]}</strong></div><div class="topbar-actions"><button id="sync-label" class="sync-state" data-action="sync" title="Состояние сохранения"></button>${button(icon("share", 17) + "<span>Поделиться</span>", "share", "secondary")}<button class="avatar" data-action="editor" title="Имя участника">${esc((sync.editor === "Участник" ? "Я" : sync.editor).slice(0, 2).toUpperCase())}</button></div></header><main id="main">
- ${!sync.key ? `<div class="access-banner">${icon("cloud", 18)} <span>Локальный черновик. Для общей сметы откройте приглашение.</span>${button("Подключить проект", "connect", "small secondary")}</div>` : ""}
+  app.innerHTML = `<div class="app-shell app-fit ${ui.tab === "plan" ? "is-plan" : ""}"><aside class="sidebar"><a href="#" class="brand" data-action="home"><span class="brand-mark">${icon("plan", 28)}</span><span class="brand-name">типография<span>план запуска</span></span></a><div class="sidebar-project"><span class="eyebrow">РАБОЧИЙ ПРОЕКТ</span><button class="project-name" data-action="rename">${esc(s.title)} ${icon("edit", 14)}</button></div><nav class="sidebar-nav" aria-label="Разделы проекта">${tabs.map(([id, i, name]) => `<button class="nav-button ${ui.tab === id ? "active" : ""}" data-tab="${id}" ${ui.tab === id ? 'aria-current="page"' : ""}><span class="nav-icon">${icon(i)}</span>${name}${id === "budget" ? `<span class="nav-count">${s.items.length}</span>` : ""}</button>`).join("")}</nav><div class="sidebar-bottom"><div class="sidebar-summary"><span>Смета на запуск</span><strong>${rub(t.oneOff)}</strong><small>${t.unknown ? `${t.unknown} поз. без цены` : "Все цены заполнены"}</small><div class="mini-progress"><i style="width:${s.items.length ? Math.round(((s.items.length - t.unknown) / s.items.length) * 100) : 0}%"></i></div></div><p>Сначала план.<br>Потом большая история.</p><button class="sidebar-help" data-action="help">${icon("help", 17)} Как пользоваться</button></div></aside>
+ <div class="main-shell"><header class="topbar"><div class="breadcrumb">Проект <span>/</span> <strong>${tab[2]}</strong></div><div class="topbar-actions"><button id="sync-label" class="sync-state" data-action="sync" title="Состояние сохранения"></button>${!sync.key ? button("Подключить проект", "connect", "small secondary", 'title="Открыть общую смету по ссылке-приглашению"') : ""}${button(icon("share", 17) + "<span>Поделиться</span>", "share", "secondary")}<button class="avatar" data-action="editor" title="Имя участника">${esc((sync.editor === "Участник" ? "Я" : sync.editor).slice(0, 2).toUpperCase())}</button></div></header><main id="main">
+
  ${sync.pendingConflict ? `<div class="conflict-banner">${icon("alert")} <span>Другой участник изменил те же данные. Ваши правки сохранены локально.</span>${button("Сверить", "conflict", "small secondary")}</div>` : ""}
  ${content()}</main></div></div>`;
   status();
   if (ui.tab === "plan") mountPlan();
 }
-function heading(title, subtitle, actions = "", eyebrow = "ПРОСТРАНСТВО ДЛЯ НОВОГО") {
-  return `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p class="subtitle">${subtitle}</p></div><div class="heading-actions">${actions}</div></div>`;
+// Тонкая строка над содержимым страницы: слева сводка, справа действия. Название страницы уже в верхней строке.
+function pageBar(left, actions = "") {
+  return `<div class="page-bar"><div class="page-bar-left">${left}</div><div class="page-bar-actions">${actions}</div></div>`;
 }
 function stats() {
   const s = S(),
-    t = totals(s);
-  return `<div class="stats-grid">${[
-    [
-      "План на запуск",
-      rub(t.oneOff),
-      t.unknown ? `${t.unknown} позиций без цены` : "Все цены внесены",
-      "budget",
-    ],
-    [
-      "Фактически оплачено",
-      rub(expenseTotal(s)),
-      `Платежей в журнале: ${(s.expenses || []).length}`,
-      "check",
-    ],
-    ["Осталось по смете", rub(t.remaining), "С учётом платежей по позициям", "box"],
-    ["Ежемесячно", rub(t.monthly), "Отдельно от разовых покупок", "cloud"],
+    t = totals(s),
+    known = s.items.length - t.unknown;
+  return `<div class="stats-strip">${[
+    ["План на запуск", rub(t.oneOff), t.unknown ? `цены есть у ${known} из ${s.items.length}` : "все цены внесены", t.unknown ? "warn" : ""],
+    ["Оплачено", rub(expenseTotal(s)), `платежей: ${(s.expenses || []).length}`, ""],
+    ["Осталось", rub(t.remaining), "с учётом оплат", ""],
+    ["В месяц", rub(t.monthly), "отдельно от покупок", ""],
   ]
     .map(
-      ([label, val, note, i]) =>
-        `<div class="stat-card"><span class="stat-label">${label}</span><span class="stat-icon">${icon(i)}</span><strong class="stat-value">${val}</strong><span class="stat-note">${note}</span></div>`,
+      ([label, val, note, cls]) =>
+        `<div class="stat"><span class="stat-label">${label}</span><strong>${val}</strong><span class="stat-note ${cls}">${note}</span></div>`,
     )
     .join("")}</div>`;
 }
@@ -345,24 +337,35 @@ function drawPlan() {
   }
 }
 
+function budgetSwitch() {
+  const s = S(),
+    view = ui.budgetView || "items";
+  return `<div class="segmented" role="tablist">${[
+    ["items", "Позиции", s.items.length],
+    ["expenses", "Расходы", (s.expenses || []).length],
+  ]
+    .map(
+      ([id, label, n]) =>
+        `<button class="seg ${view === id ? "active" : ""}" role="tab" aria-selected="${view === id}" data-action="budget-view" data-id="${id}">${label}<span>${n}</span></button>`,
+    )
+    .join("")}</div>`;
+}
+function budgetActions() {
+  const view = ui.budgetView || "items";
+  return `<div class="toolbar-actions">${button(icon("download", 16) + " CSV", view === "items" ? "export-csv" : "export-expenses", "small secondary", 'title="Скачать таблицу для Excel"')}${button(icon("plus", 16) + " Позиция", "add-item", "small secondary")}${button(icon("plus", 16) + " Расход", "add-expense", "small primary")}</div>`;
+}
 function budgetPage() {
+  const view = ui.budgetView || "items";
   return (
-    heading(
-      "Смета и расходы",
-      "Добавляйте позиции вручную и фиксируйте фактические платежи.",
-      button(icon("download", 17) + " Смета CSV", "export-csv", "secondary") +
-        button(icon("plus", 18) + " Добавить позицию", "add-item", "secondary") +
-        button(icon("plus", 18) + " Записать расход", "add-expense", "primary"),
-      "БЮДЖЕТ ПРОЕКТА",
-    ) +
-    stats() +
-    `<section class="panel"><div class="budget-toolbar"><div class="search-field">${icon("search", 18)}<input id="budget-search" type="search" placeholder="Найти позицию" aria-label="Поиск по смете" value="${esc(ui.search)}"></div><select id="budget-category" aria-label="Категория сметы"><option value="">Все категории</option>${CATEGORIES.map((c) => option(c, ui.category)).join("")}</select><span class="muted">${S().items.length} позиций</span></div><div class="table-wrap"><table class="budget-table"><thead><tr><th>Позиция</th><th>Кол-во</th><th>Цена, ₽</th><th>План / оплачено</th><th>Статус</th><th></th></tr></thead><tbody id="budget-rows">${budgetRows()}</tbody></table></div><div class="budget-footer"><span>${totals(S()).unknown ? "Позиции без цены пока не включены в итог." : "Все плановые цены заполнены."}</span><strong>Разово: ${rub(totals(S()).oneOff)}</strong></div></section>` +
-    expenseSection()
+    pageBar(stats()) +
+    (view === "items"
+      ? `<section class="panel page-panel"><div class="budget-toolbar">${budgetSwitch()}<div class="search-field">${icon("search", 18)}<input id="budget-search" type="search" placeholder="Найти позицию" aria-label="Поиск по смете" value="${esc(ui.search)}"></div><select id="budget-category" aria-label="Категория сметы"><option value="">Все категории</option>${CATEGORIES.map((c) => option(c, ui.category)).join("")}</select>${budgetActions()}</div><div class="table-wrap"><table class="budget-table"><thead><tr><th>Позиция</th><th>Кол-во</th><th>Цена, ₽</th><th>План / оплачено</th><th>Статус</th><th></th></tr></thead><tbody id="budget-rows">${budgetRows()}</tbody></table></div><div class="budget-footer"><span>${totals(S()).unknown ? "Позиции без цены пока не включены в итог." : "Все плановые цены заполнены."}</span><strong>Разово: ${rub(totals(S()).oneOff)}</strong></div></section>`
+      : expenseSection())
   );
 }
 function expenseSection() {
   const rows = [...(S().expenses || [])].sort((a, b) => b.date.localeCompare(a.date));
-  return `<section class="panel expense-panel"><div class="panel-head expense-heading"><div><h2 class="panel-title">Фактические расходы</h2><p class="help-copy">Каждый платёж — отдельная запись. Привяжите его к позиции, чтобы уменьшить остаток по смете.</p></div><div class="row">${button("Расходы CSV", "export-expenses", "small secondary")}${button(icon("plus", 16) + " Записать расход", "add-expense", "small primary")}</div></div>${rows.length ? `<div class="table-wrap"><table class="budget-table expense-table"><thead><tr><th>Дата</th><th>Расход</th><th>Сумма</th><th>Позиция сметы</th><th></th></tr></thead><tbody>${rows.map((e) => `<tr><td class="expense-date">${esc(e.date.split("-").reverse().join("."))}</td><td><strong>${esc(e.name)}</strong><div class="row-meta">${esc(e.category)}</div>${e.note ? `<p class="expense-note">${esc(e.note)}</p>` : ""}</td><td class="amount">${rub(e.amount)}</td><td>${esc(S().items.find((i) => i.id === e.itemId)?.name || "Без привязки")}</td><td><div class="row-actions">${ib("edit", "edit-expense", "Изменить расход " + e.name, `data-id="${e.id}"`)}${ib("trash", "delete-expense", "Удалить расход " + e.name, `data-id="${e.id}"`)}</div></td></tr>`).join("")}</tbody></table></div>` : '<div class="expense-empty"><p>Платежи пока не записаны.</p><span>Например: аванс за принтер, доставка, ремонт или покупка бумаги.</span></div>'}<div class="budget-footer"><span>Учтено по журналу</span><strong>${rub(expenseTotal(S()))}</strong></div></section>`;
+  return `<section class="panel page-panel expense-panel"><div class="budget-toolbar">${budgetSwitch()}<span class="muted toolbar-note">Платёж, привязанный к позиции, уменьшает её остаток.</span>${budgetActions()}</div>${rows.length ? `<div class="table-wrap"><table class="budget-table expense-table"><thead><tr><th>Дата</th><th>Расход</th><th>Сумма</th><th>Позиция сметы</th><th></th></tr></thead><tbody>${rows.map((e) => `<tr><td class="expense-date">${esc(e.date.split("-").reverse().join("."))}</td><td><strong>${esc(e.name)}</strong><div class="row-meta">${esc(e.category)}</div>${e.note ? `<p class="expense-note">${esc(e.note)}</p>` : ""}</td><td class="amount">${rub(e.amount)}</td><td>${esc(S().items.find((i) => i.id === e.itemId)?.name || "Без привязки")}</td><td><div class="row-actions">${ib("edit", "edit-expense", "Изменить расход " + e.name, `data-id="${e.id}"`)}${ib("trash", "delete-expense", "Удалить расход " + e.name, `data-id="${e.id}"`)}</div></td></tr>`).join("")}</tbody></table></div>` : '<div class="expense-empty"><p>Платежи пока не записаны.</p><span>Например: аванс за принтер, доставка, ремонт или покупка бумаги.</span></div>'}<div class="budget-footer"><span>Учтено по журналу</span><strong>${rub(expenseTotal(S()))}</strong></div></section>`;
 }
 
 function budgetRows() {
@@ -375,7 +378,7 @@ function budgetRows() {
     rows
       .map(
         (i) =>
-          `<tr><td><input class="cell-input name-input" aria-label="Название ${esc(i.name)}" data-item="${i.id}" data-item-field="name" value="${esc(i.name)}"><div class="row-meta">${esc(i.category)}${i.recurring ? " · ежемесячно" : ""}${i.unit ? " · " + esc(i.unit) : ""}${safeURL(i.source) ? ` · <a href="${esc(safeURL(i.source))}" target="_blank" rel="noreferrer">Ссылка</a>` : ""}${i.alternatives?.length ? " · есть варианты" : ""}</div></td><td><input class="cell-input quantity-input" aria-label="Количество ${esc(i.name)}" data-item="${i.id}" data-item-field="quantity" type="number" min="1" max="10000" value="${i.quantity}"></td><td><input class="cell-input price-input" aria-label="Цена ${esc(i.name)}" data-item="${i.id}" data-item-field="price" inputmode="decimal" placeholder="Не указана" value="${i.price === null ? "" : i.price}"></td><td class="amount">${i.price === null ? '<span class="muted">—</span>' : rub(i.price * i.quantity)}${paidForItem(S(), i.id) ? `<div class="row-meta paid-meta">Оплачено ${rub(paidForItem(S(), i.id))}</div>` : ""}</td><td><select class="status-select" aria-label="Статус ${esc(i.name)}" data-item="${i.id}" data-item-field="status">${STATUSES.map((x) => option(x, i.status)).join("")}</select></td><td><div class="row-actions">${ib("check", "pay-item", "Записать платёж: " + i.name, `data-id="${i.id}"`)}${ib("edit", "edit-item", "Редактировать " + i.name, `data-id="${i.id}"`)}${ib("trash", "delete-item", "Удалить " + i.name, `data-id="${i.id}"`)}</div></td></tr>`,
+          `<tr><td><input class="cell-input name-input" aria-label="Название ${esc(i.name)}" data-item="${i.id}" data-item-field="name" value="${esc(i.name)}"><div class="row-meta">${esc(i.category)}${i.recurring ? " · ежемесячно" : ""}${i.unit ? " · " + esc(i.unit) : ""}${safeURL(i.source) ? ` · <a href="${esc(safeURL(i.source))}" target="_blank" rel="noreferrer">Ссылка</a>` : ""}${i.alternatives?.length ? " · есть варианты" : ""}</div></td><td><input class="cell-input quantity-input" aria-label="Количество ${esc(i.name)}" data-item="${i.id}" data-item-field="quantity" type="number" min="1" max="10000" value="${i.quantity}"></td><td><input class="cell-input price-input" aria-label="Цена ${esc(i.name)}" data-item="${i.id}" data-item-field="price" inputmode="decimal" placeholder="Не указана" value="${i.price === null ? "" : new Intl.NumberFormat("ru-RU").format(i.price)}"></td><td class="amount">${i.price === null ? '<span class="muted">—</span>' : rub(i.price * i.quantity)}${paidForItem(S(), i.id) ? `<div class="row-meta paid-meta">Оплачено ${rub(paidForItem(S(), i.id))}</div>` : ""}</td><td><select class="status-select" aria-label="Статус ${esc(i.name)}" data-item="${i.id}" data-item-field="status">${STATUSES.map((x) => option(x, i.status)).join("")}</select></td><td><div class="row-actions">${ib("check", "pay-item", "Записать платёж: " + i.name, `data-id="${i.id}"`)}${ib("edit", "edit-item", "Редактировать " + i.name, `data-id="${i.id}"`)}${ib("trash", "delete-item", "Удалить " + i.name, `data-id="${i.id}"`)}</div></td></tr>`,
       )
       .join("") || '<tr><td colspan="6" class="table-empty">Ничего не найдено</td></tr>'
   );
@@ -383,30 +386,26 @@ function budgetRows() {
 function equipmentPage() {
   const items = S().items.filter((i) => ["Оборудование", "Мебель"].includes(i.category));
   return (
-    heading(
-      "Техника и рабочие места",
-      "Выбранное оборудование и то, что ещё предстоит подобрать.",
-      button(icon("plus", 18) + " Добавить", "add-item", "primary"),
-      "ОСНАЩЕНИЕ ТИПОГРАФИИ",
+    pageBar(
+      `<span class="page-summary"><strong>${items.length}</strong> позиций техники и мебели · на плане ${items.filter((i) => S().placements.some((p) => p.itemId === i.id)).length}</span>`,
+      button(icon("plus", 16) + " Добавить", "add-item", "small primary"),
     ) +
-    `<div class="equip-grid">${items
+    `<div class="page-scroll"><div class="equip-grid">${items
       .map((i) => {
         const photo = equipmentPhoto(i),
           placed = S().placements.filter((p) => p.itemId === i.id).length;
         return `<article class="equip-card"><div class="equip-thumb ${photo ? "has-photo" : ""}">${equipmentArt(i)}</div><div class="equip-info"><div class="equip-top"><span>${esc(i.category)}</span><span>${i.quantity} ${esc(i.unit || "шт.")} · на плане ${placed}</span></div><h2 class="equip-name">${esc(i.name)}</h2>${i.specs || i.notes ? `<p class="equip-specs" title="${esc(i.specs || i.notes)}">${esc(i.specs || i.notes)}</p>` : ""}<div class="equip-meta"><span class="equip-size ${i.estimated ? "warn" : ""}">${sizeText(i.width, i.depth)} см${i.estimated ? " · уточнить" : ""}</span><strong>${i.price === null ? "Цена не указана" : rub(i.price)}</strong></div><div class="equip-actions">${button("На план", "place-item", "small secondary", `data-id="${i.id}"`)}${button("Изменить", "edit-item", "small ghost", `data-id="${i.id}"`)}${safeURL(i.source) ? `<a class="text-button" href="${esc(safeURL(i.source))}" target="_blank" rel="noreferrer">${icon("link", 14)} Источник</a>` : ""}</div></div></article>`;
       })
-      .join("")}</div>`
+      .join("")}</div></div>`
   );
 }
 function suppliersPage() {
   return (
-    heading(
-      "Хорошие контакты под рукой",
-      "Материалы, расходники и поставщики для вашей типографии.",
-      button(icon("plus", 18) + " Добавить контакт", "add-supplier", "primary"),
-      "СНАБЖЕНИЕ",
+    pageBar(
+      `<span class="page-summary"><strong>${S().suppliers.length}</strong> контактов: материалы, расходники, сервис</span>`,
+      button(icon("plus", 16) + " Добавить контакт", "add-supplier", "small primary"),
     ) +
-    `<div class="suppliers-grid">${
+    `<div class="page-scroll"><div class="suppliers-grid">${
       S()
         .suppliers.map(
           (x) =>
@@ -414,26 +413,23 @@ function suppliersPage() {
         )
         .join("") ||
       '<div class="panel empty-state"><h2>Поставщики появятся здесь</h2><p>Добавьте контакт или откройте общий проект по приглашению.</p></div>'
-    }</div>`
+    }</div></div>`
   );
 }
 
 function startPage() {
   return (
-    heading(
-      "Небольшая типография. Продуманный старт.",
-      "Дополнения к вашему списку. Добавляйте только то, что нужно вашим заказам.",
-      "",
-      "ПЛАН ЗАПУСКА",
+    pageBar(
+      `<span class="page-summary">${icon("spark", 16)} Сначала уточните функции двух плоттеров, формат переплёта и совместимость ламинатора с фольгой. Сканер не нужен: он есть в Xerox.</span>`,
     ) +
-    `<div class="plan-notice">${icon("spark", 18)}<span>Сначала уточните функции двух плоттеров, формат переплёта и совместимость ламинатора с фольгой. Сканер отдельно не нужен: он уже есть в Xerox.</span></div><div class="recommendation-grid">${RECOMMENDATIONS.map(
+    `<div class="page-scroll"><div class="recommendation-grid">${RECOMMENDATIONS.map(
       (x) => {
         const added = S().items.some(
           (i) => i.recommendationId === x.id || (x.preset && i.preset === x.preset),
         );
         return `<article class="panel recommendation-card"><span class="priority ${x.priority === "До открытия" ? "essential" : ""}">${x.priority}</span><h2 class="recommendation-title">${x.name}</h2><p class="recommendation-why">${x.why}</p><div class="recommendation-footer">${button(added ? icon("check", 16) + " В смете" : icon("plus", 16) + " В смету", "add-recommendation", added ? "small ghost" : "small secondary", `data-id="${x.id}" ${added ? "disabled" : ""}`)}</div></article>`;
       },
-    ).join("")}</div>`
+    ).join("")}</div></div>`
   );
 }
 
@@ -776,6 +772,10 @@ async function handleClick(e) {
       break;
     case "new-object":
       newObjectDialog();
+      break;
+    case "budget-view":
+      ui.budgetView = id === "expenses" ? "expenses" : "items";
+      render();
       break;
     case "tool-partition":
     case "tool-door": {
