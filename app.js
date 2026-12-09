@@ -24,16 +24,17 @@ import {
   findFreeSpot,
   sizeText,
   removePresetPartitions,
+  removePresetPlacements,
   partitionFromLine,
-} from "./model.js?v=20261209-2";
-import { icon, previewArt } from "./icons.js?v=20261209-2";
-import { planSVG, PlanController } from "./plan.js?v=20261209-2";
-import { ProjectSync } from "./sync.js?v=20261209-2";
+} from "./model.js?v=20261209-3";
+import { icon, previewArt } from "./icons.js?v=20261209-3";
+import { planSVG, PlanController } from "./plan.js?v=20261209-3";
+import { ProjectSync } from "./sync.js?v=20261209-3";
 
 const sync = new ProjectSync();
 const ui = {
   tab: "plan",
-  selected: "p-xerox",
+  selected: null,
   catalog: "project",
   zoom: 1,
   panX: 0,
@@ -1284,16 +1285,21 @@ dialog.addEventListener("click", (e) => {
 sync.isBusy = () =>
   !!ui.controller?.drag || dialog.open || !!document.activeElement?.closest("input,textarea,select");
 sync.addEventListener("status", status);
-// Готовые перегородки кухни, санузла и кладовки убраны 09.12.2026: ученица рисует свои.
-function cleanupPresetPartitions() {
-  if (!removePresetPartitions(clone(S()))) return false;
-  commit((s) => removePresetPartitions(s), false);
+// 09.12.2026: готовые перегородки и готовая расстановка убраны, ученица рисует и расставляет сама.
+function cleanupPresets() {
+  const probe = clone(S());
+  if (!removePresetPartitions(probe) && !removePresetPlacements(probe)) return false;
+  commit((s) => {
+    removePresetPartitions(s);
+    removePresetPlacements(s);
+  }, false);
+  if (!S().placements.some((p) => p.id === ui.selected) && !S().fixtures.some((f) => f.id === ui.selected)) ui.selected = null;
   return true;
 }
 sync.addEventListener("remote", () => {
   ui.history = [];
   ui.future = [];
-  cleanupPresetPartitions();
+  cleanupPresets();
   render();
 });
 sync.addEventListener("conflict", () => {
@@ -1323,7 +1329,7 @@ window.addEventListener("hashchange", async () => {
 });
 render();
 await sync.init();
-if (cleanupPresetPartitions()) toast("Готовые перегородки убраны. Рисуйте свои кнопкой «Перегородка».");
+if (cleanupPresets()) toast("План очищен: предметы ставьте из списка слева, перегородки рисуйте кнопкой «Перегородка».");
 render();
 window.__studio = {
   getState: () => clone(S()),

@@ -1,4 +1,4 @@
-import { createRoom78, createFixtures78 } from "./room78.js?v=20261209-2";
+import { createRoom78, createFixtures78 } from "./room78.js?v=20261209-3";
 export const API_URL = "https://print-studio-shared-20261130.rabimachakalaka.chatgpt.site/api/project";
 export const CATEGORIES = [
   "Оборудование",
@@ -367,11 +367,8 @@ export function defaultProject() {
     title: "Моя типография",
     room: createRoom78(),
     items,
-    placements: [
-      { id: "p-xerox", itemId: "xerox", x: 640, y: 650, rotation: 0, parentId: null, locked: false },
-      { id: "p-table", itemId: "ribbon-table", x: 820, y: 820, rotation: 0, parentId: null, locked: false },
-      { id: "p-citizen", itemId: "citizen", x: 12, y: 12, rotation: 0, parentId: "p-table", locked: false },
-    ],
+    // План начинается пустым: предметы ставит ученица из списка (09.12.2026).
+    placements: [],
     fixtures: createFixtures78(),
     suppliers: [],
     expenses: [],
@@ -894,4 +891,13 @@ export function partitionEnds(f) {
     { x: cx - d.x, y: cy - d.y },
     { x: cx + d.x, y: cy + d.y },
   ];
+}
+
+// Готовые расстановки прошлых версий имели id вида «p-…»; всё, что ставят на сайте, получает случайный id.
+// 09.12.2026 по просьбе план очищен: убираем такие предметы и то, что стояло на убранных столах. Смета не меняется.
+export function removePresetPlacements(s) {
+  const removed = new Set(s.placements.filter((p) => /^p-/.test(p.id)).map((p) => p.id));
+  if (!removed.size) return false;
+  s.placements = s.placements.filter((p) => !removed.has(p.id) && !removed.has(p.parentId));
+  return true;
 }

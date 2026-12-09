@@ -20,9 +20,21 @@ import {
   intersects,
   corners,
   removePresetPartitions,
+  removePresetPlacements,
   partitionFromLine,
   partitionEnds,
 } from "../model.js";
+
+// Проект с Xerox и столом с принтером лент на плане: так раньше выглядел проект по умолчанию.
+function sample() {
+  const s = defaultProject();
+  s.placements = [
+    { id: "p-xerox", itemId: "xerox", x: 640, y: 650, rotation: 0, parentId: null, locked: false },
+    { id: "p-table", itemId: "ribbon-table", x: 820, y: 820, rotation: 0, parentId: null, locked: false },
+    { id: "p-citizen", itemId: "citizen", x: 12, y: 12, rotation: 0, parentId: "p-table", locked: false },
+  ];
+  return s;
+}
 
 test("budget separates unknown, monthly, paid and outstanding amounts", () => {
   const s = defaultProject();
@@ -33,7 +45,7 @@ test("budget separates unknown, monthly, paid and outstanding amounts", () => {
   assert.deepEqual(totals(s), { oneOff: 500, monthly: 50, remaining: 300, unknown: 1, count: 5 });
 });
 test("ribbon printer follows table translation and rotation", () => {
-  const s = defaultProject(),
+  const s = sample(),
     table = s.placements.find((x) => x.id === "p-table"),
     printer = s.placements.find((x) => x.id === "p-citizen");
   const a = worldPlacement(s, printer);
@@ -74,7 +86,7 @@ test("deleted objects and new objects merge without resurrecting unchanged data"
   assert.ok(result.document.items.some((x) => x.id === "new-rack"));
 });
 test("import rejects orphaned equipment and invalid amounts; CSV escapes formula cells", () => {
-  const s = defaultProject();
+  const s = sample();
   assert.doesNotThrow(() => validateProject(s));
   s.placements[2].parentId = "missing";
   assert.throws(() => validateProject(s));
@@ -152,7 +164,7 @@ test("expenses survive JSON import and independent concurrent additions", () => 
 });
 
 test("L shaped room excludes neighbouring unit and preserves room zones on import", () => {
-  const s = defaultProject();
+  const s = sample();
   assert.equal(s.room.area, 78.85);
   assert.equal(s.room.zones.length, 1);
   assert.equal(pointInRoom(s.room, { x: 100, y: 150 }), true);
@@ -211,4 +223,17 @@ test("a drawn partition spans the line and its ends snap back to the line ends",
   const near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) < 0.2;
   assert.ok((near(a, { x: 100, y: 400 }) && near(b, { x: 100, y: 600 })) || (near(b, { x: 100, y: 400 }) && near(a, { x: 100, y: 600 })));
   assert.doesNotThrow(() => validateProject(JSON.parse(JSON.stringify({ ...defaultProject(), fixtures: [{ id: "w", ...f }] }))));
+});
+
+test("clearing the plan removes preset placements and their children, keeps own ones and the budget", () => {
+  const s = sample();
+  s.placements.push({ id: "3f2a9c1e-0000-4000-8000-000000000001", itemId: "laminator", x: 5, y: 5, rotation: 0, parentId: "p-table", locked: false });
+  s.placements.push({ id: "3f2a9c1e-0000-4000-8000-000000000002", itemId: "binder", x: 300, y: 300, rotation: 0, parentId: null, locked: false });
+  const items = s.items.length;
+  assert.equal(removePresetPlacements(s), true);
+  assert.deepEqual(s.placements.map((p) => p.id), ["3f2a9c1e-0000-4000-8000-000000000002"]);
+  assert.equal(s.items.length, items);
+  assert.doesNotThrow(() => validateProject(JSON.parse(JSON.stringify(s))));
+  assert.equal(removePresetPlacements(s), false);
+  assert.equal(defaultProject().placements.length, 0);
 });
