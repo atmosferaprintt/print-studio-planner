@@ -26,10 +26,10 @@ import {
   removePresetPartitions,
   removePresetPlacements,
   partitionFromLine,
-} from "./model.js?v=20261209-3";
-import { icon, previewArt } from "./icons.js?v=20261209-3";
-import { planSVG, PlanController } from "./plan.js?v=20261209-3";
-import { ProjectSync } from "./sync.js?v=20261209-3";
+} from "./model.js?v=20261209-4";
+import { icon, previewArt } from "./icons.js?v=20261209-4";
+import { planSVG, PlanController } from "./plan.js?v=20261209-4";
+import { ProjectSync } from "./sync.js?v=20261209-4";
 
 const sync = new ProjectSync();
 const ui = {
@@ -392,7 +392,13 @@ function equipmentPage() {
       button(icon("plus", 18) + " Добавить", "add-item", "primary"),
       "ОСНАЩЕНИЕ ТИПОГРАФИИ",
     ) +
-    `<div class="equipment-grid">${items.map((i) => `<article class="panel equipment-card"><div class="equipment-art ${equipmentPhoto(i) ? "has-photo" : ""}">${equipmentArt(i)}<span class="badge ${i.estimated ? "warning" : "teal"}">${i.estimated ? "Размеры уточнить" : cm(i.width) + " × " + cm(i.depth) + " см"}</span></div><div class="equipment-body"><div class="equipment-topline"><span class="muted">${esc(i.category)}</span><span>${i.quantity} ${esc(i.unit || "шт.")}</span></div><h2>${esc(i.name)}</h2><p class="equipment-specs">${esc(i.specs || i.notes)}</p><div class="equipment-footer"><strong>${i.price === null ? "Цена не указана" : rub(i.price)}</strong>${button("На план", "place-item", "small secondary", `data-id="${i.id}"`)}</div><div class="row-between">${button("Редактировать", "edit-item", "small ghost", `data-id="${i.id}"`)}${safeURL(i.source) ? `<a class="text-button" href="${esc(safeURL(i.source))}" target="_blank" rel="noreferrer">${icon("link", 15)} Источник</a>` : ""}</div></div></article>`).join("")}</div>`
+    `<div class="equip-grid">${items
+      .map((i) => {
+        const photo = equipmentPhoto(i),
+          placed = S().placements.filter((p) => p.itemId === i.id).length;
+        return `<article class="equip-card"><div class="equip-thumb ${photo ? "has-photo" : ""}">${equipmentArt(i)}</div><div class="equip-info"><div class="equip-top"><span>${esc(i.category)}</span><span>${i.quantity} ${esc(i.unit || "шт.")} · на плане ${placed}</span></div><h2 class="equip-name">${esc(i.name)}</h2>${i.specs || i.notes ? `<p class="equip-specs" title="${esc(i.specs || i.notes)}">${esc(i.specs || i.notes)}</p>` : ""}<div class="equip-meta"><span class="equip-size ${i.estimated ? "warn" : ""}">${sizeText(i.width, i.depth)} см${i.estimated ? " · уточнить" : ""}</span><strong>${i.price === null ? "Цена не указана" : rub(i.price)}</strong></div><div class="equip-actions">${button("На план", "place-item", "small secondary", `data-id="${i.id}"`)}${button("Изменить", "edit-item", "small ghost", `data-id="${i.id}"`)}${safeURL(i.source) ? `<a class="text-button" href="${esc(safeURL(i.source))}" target="_blank" rel="noreferrer">${icon("link", 14)} Источник</a>` : ""}</div></div></article>`;
+      })
+      .join("")}</div>`
   );
 }
 function suppliersPage() {
