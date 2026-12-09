@@ -3514,3 +3514,76 @@ input.share-link {
     padding: 4px 3px;
   }
 }
+
+/* Рисование перегородок и дверей (09.12.2026) */
+.canvas-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: #fbfcfb;
+}
+.tool-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.tool-button svg {
+  width: 16px;
+  height: 16px;
+}
+.tool-button:hover {
+  border-color: #9ebfaf;
+}
+.tool-button.active {
+  background: #826477;
+  border-color: #826477;
+  color: #fff;
+}
+.tool-hint {
+  flex: 1 1 220px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.plan-canvas.drawing,
+.plan-canvas.drawing .plan-object,
+.plan-canvas.drawing .fixture {
+  cursor: crosshair;
+}
+.floorplan .draft-partition {
+  fill: rgb(130 100 119 / 45%);
+  stroke: #826477;
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+.floorplan .draft circle {
+  fill: #fff;
+  stroke: #826477;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.floorplan .draft-label {
+  fill: #5e4456;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 6px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.floorplan .fixture.selected rect {
+  filter: drop-shadow(0 0 2px rgb(15 122 98 / 60%));
+}

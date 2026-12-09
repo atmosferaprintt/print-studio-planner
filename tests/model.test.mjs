@@ -19,6 +19,9 @@ import {
   sizeText,
   intersects,
   corners,
+  removePresetPartitions,
+  partitionFromLine,
+  partitionEnds,
 } from "../model.js";
 
 test("budget separates unknown, monthly, paid and outstanding amounts", () => {
@@ -151,7 +154,7 @@ test("expenses survive JSON import and independent concurrent additions", () => 
 test("L shaped room excludes neighbouring unit and preserves room zones on import", () => {
   const s = defaultProject();
   assert.equal(s.room.area, 78.85);
-  assert.equal(s.room.zones.length, 4);
+  assert.equal(s.room.zones.length, 1);
   assert.equal(pointInRoom(s.room, { x: 100, y: 150 }), true);
   assert.equal(pointInRoom(s.room, { x: 100, y: 700 }), false);
   assert.equal(pointInRoom(s.room, { x: 500, y: 900 }), true);
@@ -184,4 +187,28 @@ test("new objects land inside the room on a free spot, outside marked zones", ()
     assert.ok(!intersects(rect, worldPlacement(s, p)), "не пересекается с " + p.id);
   for (const z of s.room.zones || [])
     assert.ok(!intersects(rect, { x: z.x, y: z.y, width: z.width, depth: z.depth, rotation: 0 }), "вне зоны " + z.name);
+});
+
+test("preset partitions are removed once, own drawn partitions stay", () => {
+  const s = defaultProject();
+  s.fixtures.push({ id: "wet-divider", name: "Перегородка", kind: "partition", x: 500, y: 330, width: 10, depth: 208, rotation: 0 });
+  s.fixtures.push({ id: "my-wall", ...partitionFromLine({ x: 100, y: 400 }, { x: 100, y: 600 }) });
+  s.room.zones.push({ id: "kitchen", name: "Кухня", x: 0, y: 0, width: 10, depth: 10, color: "#ffffff", labelX: 0, labelY: 0 });
+  assert.equal(removePresetPartitions(s), true);
+  assert.ok(!s.fixtures.some((f) => f.id === "wet-divider"));
+  assert.ok(s.fixtures.some((f) => f.id === "my-wall"));
+  assert.ok(s.fixtures.some((f) => f.id === "pipes"), "стояки остаются");
+  assert.ok(!s.room.zones.some((z) => z.id === "kitchen"));
+  assert.equal(removePresetPartitions(s), false);
+});
+
+test("a drawn partition spans the line and its ends snap back to the line ends", () => {
+  const f = partitionFromLine({ x: 100, y: 400 }, { x: 100, y: 600 });
+  assert.equal(f.width, 210);
+  assert.equal(f.depth, 10);
+  assert.equal(f.rotation, 90);
+  const [a, b] = partitionEnds(f);
+  const near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) < 0.2;
+  assert.ok((near(a, { x: 100, y: 400 }) && near(b, { x: 100, y: 600 })) || (near(b, { x: 100, y: 400 }) && near(a, { x: 100, y: 600 })));
+  assert.doesNotThrow(() => validateProject(JSON.parse(JSON.stringify({ ...defaultProject(), fixtures: [{ id: "w", ...f }] }))));
 });

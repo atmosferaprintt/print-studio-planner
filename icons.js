@@ -7,6 +7,8 @@ const paths = {
   ruler: "M3 15 15 3l6 6L9 21zM8 10l3 3M12 6l3 3M4 14l3 3",
   spark: "m12 3 2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6z",
   plus: "M12 5v14M5 12h14",
+  wall: "M3 10h18v4H3zM8 10v4M14 10v4",
+  door: "M5 21V3h10v18M3 21h18M12 12h.01M15 5l4 2v14",
   minus: "M5 12h14",
   check: "m5 12 4 4L19 6",
   close: "m6 6 12 12M6 18 18 6",

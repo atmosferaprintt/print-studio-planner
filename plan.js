@@ -11,6 +11,8 @@ import {
   cm,
   sizeText,
   resizeKeepingCorner,
+  partitionEnds,
+  partitionFromLine,
 } from "./model.js?v=20261209";
 import { equipmentDrawing } from "./icons.js?v=20261209";
 import { clearAround } from "./clearance.js?v=20261209";
@@ -59,7 +61,46 @@ function wallDimensions(points, openings, k) {
 }
 
 // Выбранный предмет: расстояния до стен и соседей и квадратики для изменения размера.
+function fixtureOverlay(f, k) {
+  if (!["partition", "door"].includes(f.kind)) return "";
+  const rot = f.rotation || 0,
+    cx = f.x + f.width / 2,
+    cy = f.y + f.depth / 2,
+    n = rotatePoint(0, -1, rot),
+    off = f.depth / 2 + 9 * k,
+    lx = cx + n.x * off,
+    ly = cy + n.y * off,
+    // Подпись вдоль перегородки, но никогда вверх ногами.
+    norm = ((rot % 360) + 360) % 360,
+    angle = norm > 90 && norm <= 270 ? norm - 180 : norm > 270 ? norm - 360 : norm;
+  let out = `<text class="guide-label" x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="central" style="font-size:${11.5 * k}px" transform="rotate(${angle} ${lx} ${ly})">${Math.round(f.width)}</text>`;
+  if (!f.locked) {
+    const q = rotatePoint(f.width / 2, 0, rot),
+      hx = cx + q.x,
+      hy = cy + q.y,
+      hs = 10 * k;
+    out += `<g class="resize-handle handle-e" data-handle="e" data-for="${esc(f.id)}"><title>Потяните, чтобы изменить длину</title><circle cx="${hx}" cy="${hy}" r="${hs * 1.7}" fill="transparent"/><rect x="${hx - hs / 2}" y="${hy - hs / 2}" width="${hs}" height="${hs}" rx="${hs * 0.25}" transform="rotate(${rot} ${hx} ${hy})"/></g>`;
+  }
+  return { under: "", over: `<g class="selection-overlay">${out}</g>` };
+}
+
+// Рисуемая перегородка: контур, длина, точки на концах.
+function draftOverlay(draft, k) {
+  if (!draft) return "";
+  const f = partitionFromLine(draft.a, draft.b),
+    cs = corners(f),
+    len = Math.round(f.width),
+    mx = (draft.a.x + draft.b.x) / 2,
+    my = (draft.a.y + draft.b.y) / 2,
+    n = rotatePoint(0, -1, f.rotation),
+    lx = mx + n.x * (f.depth / 2 + 12 * k),
+    ly = my + n.y * (f.depth / 2 + 12 * k);
+  return `<g class="draft"><polygon class="draft-partition" points="${cs.map((c) => `${c.x},${c.y}`).join(" ")}"/><circle cx="${draft.a.x}" cy="${draft.a.y}" r="${3.5 * k}"/><circle cx="${draft.b.x}" cy="${draft.b.y}" r="${3.5 * k}"/>${len > 10 ? `<text class="draft-label" x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="central" style="font-size:${13 * k}px">${len} см</text>` : ""}</g>`;
+}
+
 function selectionOverlay(state, selectedId, k) {
+  const fx = state.fixtures.find((x) => x.id === selectedId);
+  if (fx) return fixtureOverlay(fx, k);
   const p = state.placements.find((x) => x.id === selectedId);
   if (!p || p.parentId) return "";
   const item = getItem(state, p),
@@ -132,7 +173,8 @@ export function planSVG(state, selected, options = {}) {
     .map((f) => {
       let drawing;
       if (f.kind === "door")
-        drawing = `<path d="M0 0v${f.width}A${f.width} ${f.width} 0 0 0 ${f.width} 0" fill="none" stroke="#9b8590" stroke-width="2" stroke-dasharray="6 4"/><path d="M0 0v${f.width}" stroke="#745665" stroke-width="4"/>`;
+        // Белая полоса проёма прячет перегородку под дверью.
+        drawing = `<rect x="0" y="-1" width="${f.width}" height="${f.depth + 2}" fill="#fff"/><path d="M0 0v${f.width}A${f.width} ${f.width} 0 0 0 ${f.width} 0" fill="none" stroke="#9b8590" stroke-width="2" stroke-dasharray="6 4"/><path d="M0 0v${f.width}" stroke="#745665" stroke-width="4"/>`;
       else
         drawing = `<rect width="${f.width}" height="${f.depth}" rx="${f.kind === "partition" ? 0 : 2}" fill="${f.kind === "partition" ? "#826477" : f.kind === "radiator" ? "#e7ded0" : "#b8bdc2"}" stroke="${f.kind === "partition" ? "#745665" : "#9ba4ad"}"/>${f.kind === "radiator" ? Array.from({ length: Math.floor(Math.max(f.width, f.depth) / 8) }, (_, i) => (f.width > f.depth ? `<path d="M${i * 8 + 4} 2v${f.depth - 4}" stroke="#baa77f"/>` : `<path d="M2 ${i * 8 + 4}h${f.width - 4}" stroke="#baa77f"/>`)).join("") : f.kind === "pipes" ? `<circle cx="${f.width * 0.35}" cy="${f.depth * 0.3}" r="5" fill="#fafafa" stroke="#8ea5b6"/><circle cx="${f.width * 0.65}" cy="${f.depth * 0.65}" r="4" fill="#fafafa" stroke="#8ea5b6"/>` : ""}`;
       return `<g class="fixture ${selected === f.id ? "selected" : ""}" data-fixture="${esc(f.id)}" transform="translate(${f.x + f.width / 2} ${f.y + f.depth / 2}) rotate(${f.rotation || 0}) translate(${-f.width / 2} ${-f.depth / 2})"><title>${esc(f.name)}</title><rect class="outline" x="-3" y="-3" width="${f.width + 6}" height="${f.depth + 6}" fill="transparent" stroke="transparent"/>${drawing}</g>`;
@@ -192,12 +234,12 @@ export function planSVG(state, selected, options = {}) {
         return `<path d="M${doorX} ${h}h${r.mainDoor}M0 ${r.sideWall}v${r.sideDoor}" stroke="#fff" stroke-width="12"/><text x="${doorX + r.mainDoor / 2}" y="${h + 36}" text-anchor="middle" class="opening-label">Вход</text>`;
       })();
   const sel = selectionOverlay(state, selected, k) || { under: "", over: "" };
-  return `<svg class="floorplan" viewBox="${vx} ${vy} ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg" aria-label="Г-образный план помещения. Мебель и оборудование можно перемещать." role="img"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#cfd8da" stroke-width=".45"/></pattern><clipPath id="room-clip"><polygon points="${contour}"/></clipPath></defs><polygon points="${contour}" fill="#fff"/><g clip-path="url(#room-clip)">${zones}${options.grid !== false ? `<rect width="${w}" height="${h}" fill="url(#grid)"/>` : ""}</g><polygon class="wall" points="${contour}"/>${dims ? wallDimensions(points, r.outline ? r.openings : [], k) : ""}${openings}${fixtures}${sel.under}${placements}${sel.over}</svg>`;
+  return `<svg class="floorplan" viewBox="${vx} ${vy} ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg" aria-label="Г-образный план помещения. Мебель и оборудование можно перемещать." role="img"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#cfd8da" stroke-width=".45"/></pattern><clipPath id="room-clip"><polygon points="${contour}"/></clipPath></defs><polygon points="${contour}" fill="#fff"/><g clip-path="url(#room-clip)">${zones}${options.grid !== false ? `<rect width="${w}" height="${h}" fill="url(#grid)"/>` : ""}</g><polygon class="wall" points="${contour}"/>${dims ? wallDimensions(points, r.outline ? r.openings : [], k) : ""}${openings}${fixtures}${sel.under}${placements}${sel.over}${draftOverlay(options.draft, k)}</svg>`;
 }
 
 export class PlanController {
-  constructor(container, getState, getSelected, onSelect, onCommit, onLive, options) {
-    Object.assign(this, { container, getState, getSelected, onSelect, onCommit, onLive, options });
+  constructor(container, getState, getSelected, onSelect, onCommit, onLive, options, hooks = {}) {
+    Object.assign(this, { container, getState, getSelected, onSelect, onCommit, onLive, options, hooks });
     this.drag = null;
     this.down = this.pointerDown.bind(this);
     this.move = this.pointerMove.bind(this);
@@ -220,23 +262,102 @@ export class PlanController {
     if (!matrix) return { x: 0, y: 0 };
     return new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
   }
+  // Привязка точки при рисовании: концы перегородок и углы стен, затем углы 45°, затем стены, затем сетка 5 см.
+  snap(q, anchor) {
+    const state = this.getState(),
+      o = this.options(),
+      k = 1 / (o.unitPx || 0.52),
+      tol = 14 * k,
+      poly = state.room.outline || [
+        { x: 0, y: 0 },
+        { x: state.room.width, y: 0 },
+        { x: state.room.width, y: state.room.length },
+        { x: 0, y: state.room.length },
+      ],
+      targets = [...poly];
+    for (const f of state.fixtures) if (f.kind === "partition") targets.push(...partitionEnds(f));
+    let best = null,
+      bd = tol;
+    for (const t of targets) {
+      const d = Math.hypot(t.x - q.x, t.y - q.y);
+      if (d < bd) [best, bd] = [t, d];
+    }
+    if (best) return { x: round(best.x), y: round(best.y) };
+    const edges = poly.map((a, i) => [a, poly[(i + 1) % poly.length]]);
+    const toEdge = (p) => {
+      for (const [a, b] of edges) {
+        const dx = b.x - a.x,
+          dy = b.y - a.y,
+          t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1),
+          c = { x: a.x + dx * t, y: a.y + dy * t };
+        if (Math.hypot(c.x - p.x, c.y - p.y) < tol) return { a, b, c };
+      }
+      return null;
+    };
+    if (anchor) {
+      const dx = q.x - anchor.x,
+        dy = q.y - anchor.y,
+        len = Math.hypot(dx, dy),
+        ang = Math.atan2(dy, dx),
+        near = Math.round(ang / (Math.PI / 4)) * (Math.PI / 4);
+      if (len > 0 && Math.abs(ang - near) < (8 * Math.PI) / 180) {
+        const ux = Math.cos(near),
+          uy = Math.sin(near),
+          L = o.snap ? Math.round(len / 5) * 5 : len,
+          c = { x: anchor.x + ux * L, y: anchor.y + uy * L },
+          hit = toEdge(c);
+        if (hit) {
+          // Доводим ровную перегородку точно до стены.
+          const ex = hit.b.x - hit.a.x,
+            ey = hit.b.y - hit.a.y,
+            den = ux * ey - uy * ex;
+          if (Math.abs(den) > 1e-6) {
+            const t = ((hit.a.x - anchor.x) * ey - (hit.a.y - anchor.y) * ex) / den;
+            if (t > 0) return { x: round(anchor.x + ux * t), y: round(anchor.y + uy * t) };
+          }
+        }
+        return { x: round(c.x), y: round(c.y) };
+      }
+    }
+    const hit = toEdge(q);
+    if (hit) return { x: round(hit.c.x), y: round(hit.c.y) };
+    const step = o.snap ? 5 : 1;
+    return { x: Math.round(q.x / step) * step, y: Math.round(q.y / step) * step };
+  }
   pointerDown(e) {
     if (e.button !== 0) return;
+    const tool = this.options().tool;
+    if (tool === "partition") {
+      e.preventDefault();
+      const a = this.snap(this.point(e), null);
+      this.drag = { mode: "draw", a, b: a };
+      this.container.setPointerCapture(e.pointerId);
+      this.hooks.onDraft?.({ a, b: a });
+      return;
+    }
+    if (tool === "door") {
+      e.preventDefault();
+      this.hooks.onPlaceDoor?.(this.snap(this.point(e), null));
+      return;
+    }
     const hEl = e.target.closest("[data-handle]");
     if (hEl) {
       const state = this.getState(),
         p = state.placements.find((x) => x.id === hEl.dataset.for),
-        item = p && getItem(state, p);
-      if (!p || !item || p.locked) return;
+        f = !p && state.fixtures.find((x) => x.id === hEl.dataset.for),
+        target = p || f,
+        item = p ? getItem(state, p) : f;
+      if (!target || !item || target.locked) return;
       e.preventDefault();
       this.drag = {
         mode: "resize",
+        fixture: !!f,
         handle: hEl.dataset.handle,
-        id: p.id,
+        id: target.id,
         w0: item.width,
         d0: item.depth,
-        x0: p.x,
-        y0: p.y,
+        x0: target.x,
+        y0: target.y,
         before: clone(state),
         moved: false,
       };
@@ -263,8 +384,8 @@ export class PlanController {
   resizeMove(e) {
     const d = this.drag,
       state = this.getState(),
-      p = state.placements.find((x) => x.id === d.id),
-      item = p && getItem(state, p);
+      p = (d.fixture ? state.fixtures : state.placements).find((x) => x.id === d.id),
+      item = p && (d.fixture ? p : getItem(state, p));
     if (!p || !item) return;
     const rot = p.rotation || 0,
       a = rotatePoint(-d.w0 / 2, -d.d0 / 2, rot),
@@ -289,6 +410,11 @@ export class PlanController {
     e.preventDefault();
     if (this.drag.mode === "resize") {
       this.resizeMove(e);
+      return;
+    }
+    if (this.drag.mode === "draw") {
+      this.drag.b = this.snap(this.point(e), this.drag.a);
+      this.hooks.onDraft?.({ a: this.drag.a, b: this.drag.b });
       return;
     }
     const state = this.getState(),
@@ -319,6 +445,11 @@ export class PlanController {
     if (!this.drag) return;
     const d = this.drag;
     this.drag = null;
+    if (d.mode === "draw") {
+      this.hooks.onDraft?.(null);
+      if (Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) >= 10) this.hooks.onCreatePartition?.(d.a, d.b);
+      return;
+    }
     if (d.moved) this.onCommit(d.before);
   }
 }

@@ -23,6 +23,8 @@ import {
   expenseCSV,
   findFreeSpot,
   sizeText,
+  removePresetPartitions,
+  partitionFromLine,
 } from "./model.js?v=20261209";
 import { icon, previewArt } from "./icons.js?v=20261209";
 import { planSVG, PlanController } from "./plan.js?v=20261209";
@@ -39,6 +41,8 @@ const ui = {
   grid: true,
   dims: true,
   snap: true,
+  tool: null,
+  draft: null,
   search: "",
   category: "",
   history: [],
@@ -201,10 +205,10 @@ function planPage() {
       button(icon("plus", 18) + " Новый предмет", "new-object", "primary"),
       "ПЛАНИРОВКА",
     ) +
-    `<div class="plan-notice">${icon("plan", 18)}<span><strong>Голубое помещение №2 · 78,85 м².</strong> Контур по вашему плану; внутренние перегородки обозначены предварительно.</span></div>
+    `<div class="plan-notice">${icon("plan", 18)}<span><strong>Помещение №2 · 78,85 м².</strong> Контур по плану этажа. Перегородки и двери рисуйте сами кнопками над планом.</span></div>
  <div class="plan-layout"><section class="panel catalog-panel"><div class="panel-head"><h2 class="panel-title">Предметы</h2>${ib("plus", "new-object", "Новый предмет с размерами")}</div><div class="catalog-tabs"><button class="chip ${ui.catalog === "project" ? "active" : ""}" data-catalog="project">Список</button><button class="chip ${ui.catalog === "furniture" ? "active" : ""}" data-catalog="furniture">Типовая мебель</button></div><div class="catalog-list">${catalogHTML()}</div><div class="catalog-bottom">${button(icon("plus", 16) + " Новый предмет с размерами", "new-object", "small secondary")}</div></section>
- <section class="panel canvas-panel"><div class="canvas-toolbar"><div class="row">${ib("undo", "undo", "Отменить", 'id="undo-button" ' + (!ui.history.length ? "disabled" : ""))}${ib("redo", "redo", "Повторить", !ui.future.length ? "disabled" : "")}<span class="toolbar-divider"></span><label class="toggle"><input type="checkbox" id="grid-toggle" ${ui.grid ? "checked" : ""}> Сетка</label><label class="toggle"><input type="checkbox" id="snap-toggle" ${ui.snap ? "checked" : ""}> Шаг 5 см</label><label class="toggle"><input type="checkbox" id="dims-toggle" ${ui.dims ? "checked" : ""}> Размеры</label></div><div class="row">${ib("minus", "zoom-out", "Уменьшить")}<span id="zoom-value">${Math.round(ui.zoom * 100)}%</span>${ib("plus", "zoom-in", "Увеличить")}${ib("fit", "fit", "Показать весь план")}</div></div><div id="plan-canvas" class="plan-canvas"></div><div class="canvas-footer"><span><i class="legend-marker equipment"></i> Техника <i class="legend-marker furniture"></i> Мебель <i class="legend-marker fixture"></i> Помещение · размеры в см</span><button class="text-button" data-action="export-plan">${icon("download", 15)} Скачать план</button></div></section>
- <aside class="panel inspector" id="inspector">${inspectorHTML()}</aside></div><div id="plan-warnings">${warningHTML()}</div><p class="help-copy">Стрелки двигают выбранный предмет на 1 см, Shift + стрелки на 10 см. R поворачивает на 90°, Delete убирает с плана. Техника на столе двигается вместе со столом. Цифры у выбранного предмета показывают расстояние до стен и соседей.</p>`
+ <section class="panel canvas-panel"><div class="canvas-toolbar"><div class="row">${ib("undo", "undo", "Отменить", 'id="undo-button" ' + (!ui.history.length ? "disabled" : ""))}${ib("redo", "redo", "Повторить", !ui.future.length ? "disabled" : "")}<span class="toolbar-divider"></span><label class="toggle"><input type="checkbox" id="grid-toggle" ${ui.grid ? "checked" : ""}> Сетка</label><label class="toggle"><input type="checkbox" id="snap-toggle" ${ui.snap ? "checked" : ""}> Шаг 5 см</label><label class="toggle"><input type="checkbox" id="dims-toggle" ${ui.dims ? "checked" : ""}> Размеры</label></div><div class="row">${ib("minus", "zoom-out", "Уменьшить")}<span id="zoom-value">${Math.round(ui.zoom * 100)}%</span>${ib("plus", "zoom-in", "Увеличить")}${ib("fit", "fit", "Показать весь план")}</div></div><div class="canvas-tools"><button class="tool-button ${ui.tool === "partition" ? "active" : ""}" data-action="tool-partition" aria-pressed="${ui.tool === "partition"}">${icon("wall", 16)} Перегородка</button><button class="tool-button ${ui.tool === "door" ? "active" : ""}" data-action="tool-door" aria-pressed="${ui.tool === "door"}">${icon("door", 16)} Дверь</button><span class="tool-hint">${ui.tool === "partition" ? "Зажмите и тяните линию. Концы цепляются к стенам и другим перегородкам. Esc или кнопка ещё раз: готово." : ui.tool === "door" ? "Нажмите на план там, где нужна дверь." : "Перегородки и двери рисуете сами."}</span></div><div id="plan-canvas" class="plan-canvas ${ui.tool ? "drawing" : ""}"></div><div class="canvas-footer"><span><i class="legend-marker equipment"></i> Техника <i class="legend-marker furniture"></i> Мебель <i class="legend-marker fixture"></i> Помещение · размеры в см</span><button class="text-button" data-action="export-plan">${icon("download", 15)} Скачать план</button></div></section>
+ <aside class="panel inspector" id="inspector">${inspectorHTML()}</aside></div><div id="plan-warnings">${warningHTML()}</div><p class="help-copy">Стрелки двигают выбранный предмет на 1 см, Shift + стрелки на 10 см. R поворачивает на 90°, Delete убирает с плана, Esc выключает рисование. Техника на столе двигается вместе со столом. Цифры у выбранного предмета показывают расстояние до стен и соседей.</p>`
   );
 }
 function catalogHTML() {
@@ -242,7 +246,7 @@ function groupOf(i) {
 function inspectorHTML() {
   const { p, item, fixture } = selected();
   if (fixture)
-    return `<div class="panel-head"><h2 class="panel-title">Элемент помещения</h2>${ib("close", "deselect", "Снять выделение")}</div><div class="inspector-content"><h3>${esc(fixture.name)}</h3><p class="object-meta">${fixture.estimated ? "Размер и положение примерные" : "Размер по фото; положение предварительное"}</p>${propertyFields(fixture, true)}<div class="inspector-actions">${button(icon(fixture.locked ? "lock" : "unlock", 17) + (fixture.locked ? " Разблокировать" : " Зафиксировать"), "lock", "secondary")}${button("Убрать элемент", "remove-fixture", "ghost danger")}</div></div>`;
+    return `<div class="panel-head"><h2 class="panel-title">Элемент помещения</h2>${ib("close", "deselect", "Снять выделение")}</div><div class="inspector-content"><h3>${esc(fixture.name)}</h3><p class="object-meta">${fixture.drawn ? "Нарисовано на плане. Тяните, чтобы двигать, квадратик меняет длину." : fixture.estimated ? "Размер и положение примерные" : "Размер по фото; положение предварительное"}</p>${propertyFields(fixture, true)}<div class="inspector-actions">${button(icon(fixture.locked ? "lock" : "unlock", 17) + (fixture.locked ? " Разблокировать" : " Зафиксировать"), "lock", "secondary")}${button("Убрать элемент", "remove-fixture", "ghost danger")}</div></div>`;
   if (!p || !item)
     return `<div class="panel-head"><h2 class="panel-title">Свойства объекта</h2></div><div class="empty-state">${icon("plan", 36)}<h3>Выберите предмет</h3><p>Нажмите на предмет на плане: появятся его размеры, расстояния до стен и квадратики для изменения размера.</p></div><div class="inspector-content"><div class="help-copy">Радиаторы и выступы тоже редактируются. По умолчанию они закреплены.</div></div>`;
   const parent = p.parentId ? S().placements.find((v) => v.id === p.parentId) : null;
@@ -259,9 +263,15 @@ function inspectorHTML() {
  <div class="property-section"><div class="row-between"><span>Цена за единицу</span><strong>${item.price === null ? "Не указана" : rub(item.price)}</strong></div>${button("Изменить позицию", "edit-selected", "small ghost")}</div><p class="help-copy">${esc(item.notes)}</p><div class="inspector-actions">${ib("rotate", "rotate", "Повернуть на 90°")}${ib("copy", "duplicate", "Дублировать предмет")}${ib(p.locked ? "lock" : "unlock", "lock", p.locked ? "Разблокировать" : "Закрепить")}${ib("trash", "remove-placement", "Убрать с плана")}</div></div>`;
 }
 function propertyFields(o, fixture) {
+  const names =
+    fixture && o.kind === "partition"
+      ? ["Длина", "Толщина"]
+      : fixture && o.kind === "door"
+        ? ["Ширина проёма", "Толщина"]
+        : ["Ширина", "Глубина"];
   return `<div class="property-section"><div class="property-section-title">Габариты, см</div><div class="field-grid">${[
-    ["width", "Ширина"],
-    ["depth", "Глубина"],
+    ["width", names[0]],
+    ["depth", names[1]],
   ]
     .map(
       ([key, label]) =>
@@ -303,6 +313,26 @@ function mountPlan() {
     (before) => commitFrom(before),
     () => drawPlan(),
     () => ui,
+    {
+      onDraft: (d) => {
+        ui.draft = d;
+        drawPlan();
+      },
+      onCreatePartition: (a, b) => {
+        commit((s) => s.fixtures.push({ id: uid(), ...partitionFromLine(a, b) }));
+      },
+      onPlaceDoor: (q) => {
+        let id;
+        commit((s) => {
+          id = uid();
+          s.fixtures.push({ id, name: "Дверь", kind: "door", x: round(q.x - 40), y: round(q.y - 5), width: 80, depth: 10, rotation: 0, locked: false, drawn: true });
+        }, false);
+        ui.tool = null;
+        ui.selected = id;
+        render();
+        toast("Дверь на плане. R поворачивает, квадратик меняет ширину проёма.");
+      },
+    },
   );
 }
 function drawPlan() {
@@ -743,6 +773,15 @@ async function handleClick(e) {
     case "new-object":
       newObjectDialog();
       break;
+    case "tool-partition":
+    case "tool-door": {
+      const t = action === "tool-partition" ? "partition" : "door";
+      ui.tool = ui.tool === t ? null : t;
+      ui.selected = null;
+      ui.draft = null;
+      render();
+      break;
+    }
     case "edit-item":
       itemDialog(id);
       break;
@@ -1192,19 +1231,30 @@ document.querySelector("#import-file").addEventListener("change", async (e) => {
   }
 });
 document.addEventListener("keydown", (e) => {
-  if (dialog.open || e.target.closest("input,textarea,select,[contenteditable]")) return;
+  if (dialog.open || e.target.closest?.("input,textarea,select,[contenteditable]")) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
     e.preventDefault();
     e.shiftKey ? redo() : undo();
     return;
   }
   if (ui.tab !== "plan") return;
+  if (e.key === "Escape" && ui.tool) {
+    ui.tool = null;
+    ui.draft = null;
+    render();
+    return;
+  }
   const { p, fixture } = selected(),
     o = p || fixture;
   if (!o) return;
   if (e.key === "Delete" || e.key === "Backspace") {
     e.preventDefault();
     if (p) removePlacement();
+    else if (fixture && !fixture.locked) {
+      commit((s) => (s.fixtures = s.fixtures.filter((x) => x.id !== fixture.id)), false);
+      ui.selected = null;
+      render();
+    }
     return;
   }
   if (o.locked) return;
@@ -1234,9 +1284,16 @@ dialog.addEventListener("click", (e) => {
 sync.isBusy = () =>
   !!ui.controller?.drag || dialog.open || !!document.activeElement?.closest("input,textarea,select");
 sync.addEventListener("status", status);
+// Готовые перегородки кухни, санузла и кладовки убраны 09.12.2026: ученица рисует свои.
+function cleanupPresetPartitions() {
+  if (!removePresetPartitions(clone(S()))) return false;
+  commit((s) => removePresetPartitions(s), false);
+  return true;
+}
 sync.addEventListener("remote", () => {
   ui.history = [];
   ui.future = [];
+  cleanupPresetPartitions();
   render();
 });
 sync.addEventListener("conflict", () => {
@@ -1266,6 +1323,7 @@ window.addEventListener("hashchange", async () => {
 });
 render();
 await sync.init();
+if (cleanupPresetPartitions()) toast("Готовые перегородки убраны. Рисуйте свои кнопкой «Перегородка».");
 render();
 window.__studio = {
   getState: () => clone(S()),

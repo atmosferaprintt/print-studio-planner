@@ -538,7 +538,7 @@ export function validateProject(input) {
   const s = clone(input);
   if (!s.room || !Array.isArray(s.items) || !Array.isArray(s.placements) || !Array.isArray(s.fixtures))
     throw Error("Неполный файл проекта.");
-  if (s.items.length > 300 || s.placements.length > 500 || s.fixtures.length > 100)
+  if (s.items.length > 300 || s.placements.length > 500 || s.fixtures.length > 300)
     throw Error("Слишком большой проект.");
   for (const [key, val] of Object.entries(s.room))
     if (
@@ -839,4 +839,59 @@ export function findFreeSpot(state, width, depth, prefer) {
         return { x: c.x, y: c.y };
     }
   return { x: round(want.x - width / 2), y: round(want.y - depth / 2) };
+}
+
+// ---------- Перегородки ----------
+
+// Готовые перегородки, двери и зоны кухни, санузла и кладовки из версии 08.12.2026.
+// 09.12.2026 по просьбе убраны: ученица рисует перегородки сама.
+export const PRESET_PARTITION_IDS = new Set([
+  "wet-top-left",
+  "wet-top-middle",
+  "wet-top-right",
+  "wet-divider",
+  "wet-right",
+  "wet-bottom",
+  "wc-door",
+  "storage-left",
+  "storage-bottom-left",
+  "storage-bottom-right",
+  "storage-door",
+]);
+export const PRESET_ZONE_IDS = new Set(["wc", "kitchen", "storage"]);
+
+// Убирает готовые перегородки и их зоны. Возвращает true, если что-то убрано. Свои перегородки не трогает.
+export function removePresetPartitions(s) {
+  const fixtures = s.fixtures.filter((f) => !PRESET_PARTITION_IDS.has(f.id)),
+    zones = (s.room.zones || []).filter((z) => !PRESET_ZONE_IDS.has(z.id)),
+    changed = fixtures.length !== s.fixtures.length || zones.length !== (s.room.zones || []).length;
+  if (changed) {
+    s.fixtures = fixtures;
+    if (s.room.zones) s.room.zones = zones;
+  }
+  return changed;
+}
+
+export const PARTITION_THICKNESS = 10;
+
+// Перегородка по линии от a до b: прямоугольник толщиной th, концы выступают на th/2, чтобы углы смыкались.
+export function partitionFromLine(a, b, th = PARTITION_THICKNESS) {
+  const len = Math.hypot(b.x - a.x, b.y - a.y),
+    width = round(len + th),
+    cx = (a.x + b.x) / 2,
+    cy = (a.y + b.y) / 2,
+    rotation = round((((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI) % 360 + 360) % 360);
+  return { name: "Перегородка", kind: "partition", x: round(cx - width / 2), y: round(cy - th / 2), width, depth: th, rotation, locked: false, drawn: true };
+}
+
+// Концы осевой линии перегородки: к ним цепляются новые перегородки.
+export function partitionEnds(f) {
+  const cx = f.x + f.width / 2,
+    cy = f.y + f.depth / 2,
+    half = Math.max(0, f.width / 2 - f.depth / 2),
+    d = rotatePoint(half, 0, f.rotation || 0);
+  return [
+    { x: cx - d.x, y: cy - d.y },
+    { x: cx + d.x, y: cy + d.y },
+  ];
 }
