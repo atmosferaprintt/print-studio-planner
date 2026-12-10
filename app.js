@@ -25,10 +25,10 @@ import {
   removePresetPartitions,
   removePresetPlacements,
   partitionFromLine,
-} from "./model.js?v=20261209-7";
-import { icon, previewArt } from "./icons.js?v=20261209-7";
-import { planSVG, PlanController } from "./plan.js?v=20261209-7";
-import { ProjectSync } from "./sync.js?v=20261209-7";
+} from "./model.js?v=20261210-1";
+import { icon, previewArt } from "./icons.js?v=20261210-1";
+import { planSVG, PlanController } from "./plan.js?v=20261210-1";
+import { ProjectSync } from "./sync.js?v=20261210-1";
 
 const sync = new ProjectSync();
 const ui = {

@@ -13,9 +13,9 @@ import {
   resizeKeepingCorner,
   partitionEnds,
   partitionFromLine,
-} from "./model.js?v=20261209-7";
-import { equipmentDrawing } from "./icons.js?v=20261209-7";
-import { clearAround } from "./clearance.js?v=20261209-7";
+} from "./model.js?v=20261210-1";
+import { equipmentDrawing } from "./icons.js?v=20261210-1";
+import { clearAround } from "./clearance.js?v=20261210-1";
 
 function insidePoly(poly, x, y) {
   let inside = false;

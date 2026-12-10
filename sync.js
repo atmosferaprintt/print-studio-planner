@@ -1,4 +1,4 @@
-import { API_URL, clone, mergeProjects, validateProject, defaultProject } from "./model.js?v=20261209-7";
+import { API_URL, clone, mergeProjects, validateProject, defaultProject } from "./model.js?v=20261210-1";
 const CACHE = "print-studio-cache-v1";
 const KEY = "print-studio-key-v1";
 export class ProjectSync extends EventTarget {
@@ -46,7 +46,16 @@ export class ProjectSync extends EventTarget {
     const fragment = new URLSearchParams(location.hash.slice(1));
     const incoming = fragment.get("key");
     try {
-      if (incoming && /^[A-Za-z0-9_-]{43}$/.test(incoming)) localStorage.setItem(KEY, incoming);
+      if (incoming && /^[A-Za-z0-9_-]{43}$/.test(incoming)) {
+        // A different project (or the first visit after a local draft) starts from the server copy;
+        // the old browser draft is kept aside instead of being merged into the shared project.
+        if (incoming !== localStorage.getItem(KEY)) {
+          const previous = localStorage.getItem(CACHE);
+          if (previous) localStorage.setItem("print-studio-draft-before-link", previous);
+          localStorage.removeItem(CACHE);
+        }
+        localStorage.setItem(KEY, incoming);
+      }
       this.key = incoming || localStorage.getItem(KEY) || "";
       this.editor = localStorage.getItem("print-studio-editor") || "Участник";
       const cached = JSON.parse(localStorage.getItem(CACHE) || "null");
@@ -225,6 +234,12 @@ export class ProjectSync extends EventTarget {
       key = new URLSearchParams(new URL(value).hash.slice(1)).get("key") || key;
     } catch {}
     if (!/^[A-Za-z0-9_-]{43}$/.test(key)) throw Error("Нужна полная ссылка общего проекта.");
+    if (key !== this.key) {
+      try {
+        const previous = localStorage.getItem(CACHE);
+        if (previous) localStorage.setItem("print-studio-draft-before-link", previous);
+      } catch {}
+    }
     this.key = key;
     try {
       localStorage.setItem(KEY, key);
